@@ -1079,8 +1079,7 @@ func TestHandleIncludeFilesEdgeCases(t *testing.T) {
 			assert.Error(t, err)
 			assert.Contains(t, err.Error(), test.errorContains)
 
-			var loadErr *LoadError
-			if errors.As(err, &loadErr) {
+			if loadErr, ok := errors.AsType[*LoadError](err); ok {
 				assert.Equal(t, test.errorKind, loadErr.Kind)
 			}
 		})
@@ -1385,8 +1384,7 @@ func TestFeatureDownloadErrors(t *testing.T) {
 				assert.Contains(t, err.Error(), test.errorContains)
 
 				// Check if it's a DownloadError and verify the error type
-				var downloadErr *DownloadError
-				if errors.As(err, &downloadErr) {
+				if downloadErr, ok := errors.AsType[*DownloadError](err); ok {
 					assert.Equal(t, test.errorKind, downloadErr.Kind)
 				}
 			}

@@ -86,6 +86,8 @@ var (
 	Version     = "0.0.0"
 	Environment = ""
 	Arch        = ""
+	DebArch     = ""
+	RpmArch     = ""
 	Port        = 6960
 	ConnType    = "unix"
 	ConnURL     = internal.DaemonSocket
@@ -329,6 +331,8 @@ func main() {
 		internal.Environment(Environment),
 		detectedPackageType,
 		Arch,
+		DebArch,
+		RpmArch,
 		httpClientSimple,
 	)
 	gwret := netlinkrouter.Retriever{}
@@ -371,6 +375,15 @@ func main() {
 		}
 	}
 
+	dataUpdateEvents := daemonevents.NewDataUpdateEvents()
+	dm := daemon.NewDataManager(
+		daemon.InsightsFilePath,
+		daemon.ServersDataFilePath,
+		daemon.CountryDataFilePath,
+		daemon.VersionFilePath,
+		dataUpdateEvents,
+	)
+
 	analytics := newAnalytics(
 		eventsDbPath,
 		fsystem,
@@ -379,6 +392,7 @@ func main() {
 		buildTarget,
 		hostInfo,
 		deviceID,
+		dm,
 	)
 
 	heartBeatSubject.Subscribe(analytics.NotifyHeartBeat)
@@ -602,15 +616,7 @@ func main() {
 	// Configure error handlers for all session stores
 	sessionBuilder.ConfigureErrorHandlers(logoutHandler)
 
-	dataUpdateEvents := daemonevents.NewDataUpdateEvents()
 	dataUpdateEvents.Subscribe(statePublisher)
-	dm := daemon.NewDataManager(
-		daemon.InsightsFilePath,
-		daemon.ServersDataFilePath,
-		daemon.CountryDataFilePath,
-		daemon.VersionFilePath,
-		dataUpdateEvents,
-	)
 	daemonEvents.User.Logout.Subscribe(dm.NotifyLogout)
 
 	pauseEvents := daemonevents.NewPauseEvents()

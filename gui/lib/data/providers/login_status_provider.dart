@@ -30,13 +30,13 @@ final class LoginStatus extends _$LoginStatus implements AccountObserver {
     if (type == LoginEventType.LOGOUT) {
       state = AsyncData(false);
     } else {
-      _refreshState();
+      await _refreshState();
     }
   }
 
   @override
   Future<void> onAccountModified(AccountModification _) async {
-    _refreshState();
+    await _refreshState();
   }
 
   Future<bool> _fetchLoginState() async {

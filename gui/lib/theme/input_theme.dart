@@ -9,8 +9,16 @@ part 'input_theme.tailor.dart';
 final class InputTheme extends ThemeExtension<InputTheme>
     with _$InputThemeTailorMixin {
   final double height;
+  final EdgeInsetsGeometry contentPadding;
+  final BorderRadius borderRadius;
+  final Color fillColor;
   final TextStyle textStyle;
+  final TextStyle hintStyle;
   final TextStyle errorStyle;
+  final double iconSize;
+  final double suffixIconWidth;
+  final Size clearButtonSize;
+  final EdgeInsetsGeometry statusMessagePadding;
   final EnabledStyle enabled;
   final FocusedStyle focused;
   final ErrorStyle error;
@@ -19,8 +27,16 @@ final class InputTheme extends ThemeExtension<InputTheme>
 
   InputTheme({
     required this.height,
+    required this.contentPadding,
+    required this.borderRadius,
+    required this.fillColor,
     required this.textStyle,
+    required this.hintStyle,
     required this.errorStyle,
+    required this.iconSize,
+    required this.suffixIconWidth,
+    required this.clearButtonSize,
+    required this.statusMessagePadding,
     required this.enabled,
     required this.focused,
     required this.error,

@@ -343,10 +343,10 @@ type mockRawClientAPI struct {
 	logoutError            error
 
 	// Track calls - using atomic for thread safety
-	currentUserCalls int32
-	tokenRenewCalls  int32
-	servicesCalls    int32
-	logoutCalls      int32
+	currentUserCalls atomic.Int32
+	tokenRenewCalls  atomic.Int32
+	servicesCalls    atomic.Int32
+	logoutCalls      atomic.Int32
 
 	// Return values
 	currentUserResponse *core.CurrentUserResponse
@@ -368,7 +368,7 @@ func (m *mockRawClientAPI) ServiceCredentials(token string) (*core.CredentialsRe
 }
 
 func (m *mockRawClientAPI) TokenRenew(token string, idempotencyKey uuid.UUID) (*core.TokenRenewResponse, error) {
-	atomic.AddInt32(&m.tokenRenewCalls, 1)
+	m.tokenRenewCalls.Add(1)
 	if m.tokenRenewError != nil {
 		return nil, m.tokenRenewError
 	}
@@ -383,7 +383,7 @@ func (m *mockRawClientAPI) TokenRenew(token string, idempotencyKey uuid.UUID) (*
 }
 
 func (m *mockRawClientAPI) Services(token string) (core.ServicesResponse, error) {
-	atomic.AddInt32(&m.servicesCalls, 1)
+	m.servicesCalls.Add(1)
 	if m.servicesError != nil {
 		return nil, m.servicesError
 	}
@@ -394,7 +394,7 @@ func (m *mockRawClientAPI) Services(token string) (core.ServicesResponse, error)
 }
 
 func (m *mockRawClientAPI) CurrentUser(token string) (*core.CurrentUserResponse, error) {
-	calls := atomic.AddInt32(&m.currentUserCalls, 1)
+	calls := m.currentUserCalls.Add(1)
 
 	// First call - return the configured error
 	if calls == 1 && m.currentUserError != nil {
@@ -431,7 +431,7 @@ func (m *mockRawClientAPI) MultifactorAuthStatus(token string) (*core.Multifacto
 }
 
 func (m *mockRawClientAPI) Logout(token string) error {
-	atomic.AddInt32(&m.logoutCalls, 1)
+	m.logoutCalls.Add(1)
 	return m.logoutError
 }
 
@@ -478,14 +478,6 @@ func (m *mockRawClientAPI) Base() string {
 
 func (m *mockRawClientAPI) CreateUser(email, password string) (*core.UserCreateResponse, error) {
 	return &core.UserCreateResponse{}, nil
-}
-
-func (m *mockRawClientAPI) Orders(token string) ([]core.Order, error) {
-	return []core.Order{}, nil
-}
-
-func (m *mockRawClientAPI) Payments(token string) ([]core.PaymentResponse, error) {
-	return []core.PaymentResponse{}, nil
 }
 
 func (m *mockRawClientAPI) Purchases(token string) (core.PurchasesResult, error) {
@@ -707,7 +699,7 @@ func TestSessionErrorHandler_SmartClientAPIIntegration(t *testing.T) {
 			t.Logf("Test case: %s", tt.name)
 			t.Logf("Initial error from CurrentUser: %v", err)
 			t.Logf("MockAPI state - CurrentUser calls: %d, TokenRenew calls: %d",
-				atomic.LoadInt32(&mockAPI.currentUserCalls), atomic.LoadInt32(&mockAPI.tokenRenewCalls))
+				mockAPI.currentUserCalls.Load(), mockAPI.tokenRenewCalls.Load())
 
 			if tt.expectLogout {
 				assert.NotEmpty(t, logoutEvents, "Expected logout event to be published")
@@ -717,16 +709,16 @@ func TestSessionErrorHandler_SmartClientAPIIntegration(t *testing.T) {
 			}
 
 			if tt.initialTokenExpired && tt.currentUserFirstError == nil {
-				assert.Equal(t, int32(0), atomic.LoadInt32(&mockAPI.tokenRenewCalls), "Should not renew if API call succeeds")
+				assert.Equal(t, int32(0), mockAPI.tokenRenewCalls.Load(), "Should not renew if API call succeeds")
 			} else if tt.expectRenewal {
-				assert.Greater(t, atomic.LoadInt32(&mockAPI.tokenRenewCalls), int32(0), "Expected token renewal to be attempted")
+				assert.Greater(t, mockAPI.tokenRenewCalls.Load(), int32(0), "Expected token renewal to be attempted")
 			} else {
-				assert.Equal(t, int32(0), atomic.LoadInt32(&mockAPI.tokenRenewCalls), "Did not expect token renewal")
+				assert.Equal(t, int32(0), mockAPI.tokenRenewCalls.Load(), "Did not expect token renewal")
 			}
 
 			t.Logf("API call sequence: %s", tt.expectedAPICalls)
 			t.Logf("CurrentUser calls: %d, TokenRenew calls: %d, Logout calls: %d",
-				atomic.LoadInt32(&mockAPI.currentUserCalls), atomic.LoadInt32(&mockAPI.tokenRenewCalls), atomic.LoadInt32(&mockAPI.logoutCalls))
+				mockAPI.currentUserCalls.Load(), mockAPI.tokenRenewCalls.Load(), mockAPI.logoutCalls.Load())
 
 			if tt.expectError {
 				assert.Error(t, err, "Should return error even when handled")
@@ -812,8 +804,8 @@ func TestSessionErrorHandler_ServicesAPIWithSmartClient(t *testing.T) {
 
 	assert.Error(t, err, "Should return error")
 	assert.True(t, logoutCalled, "Expected logout to be called")
-	assert.Equal(t, int32(1), atomic.LoadInt32(&mockAPI.servicesCalls), "Services should be called once (renewal fails with handled error)")
-	assert.Equal(t, int32(1), atomic.LoadInt32(&mockAPI.tokenRenewCalls), "Token renewal should be attempted")
+	assert.Equal(t, int32(1), mockAPI.servicesCalls.Load(), "Services should be called once (renewal fails with handled error)")
+	assert.Equal(t, int32(1), mockAPI.tokenRenewCalls.Load(), "Token renewal should be attempted")
 }
 
 // Test that concurrent logout attempts result in only one actual logout
@@ -835,9 +827,9 @@ func TestSessionErrorHandler_ConcurrentLogoutPrevention(t *testing.T) {
 	cfgManager := mock.NewMockConfigManager()
 	cfgManager.Cfg = &cfg
 
-	var handlerCalls int32
-	var logoutStarts int32
-	var logoutCompletions int32
+	var handlerCalls atomic.Int32
+	var logoutStarts atomic.Int32
+	var logoutCompletions atomic.Int32
 	var mu sync.Mutex
 	var logoutEvents []events.DataAuthorization
 
@@ -857,7 +849,7 @@ func TestSessionErrorHandler_ConcurrentLogoutPrevention(t *testing.T) {
 			mu.Unlock()
 
 			if e.EventStatus == events.StatusAttempt {
-				if atomic.AddInt32(&logoutStarts, 1) == 1 {
+				if logoutStarts.Add(1) == 1 {
 					close(firstLogoutStarted)
 					<-allowLogoutToComplete
 				}
@@ -866,7 +858,7 @@ func TestSessionErrorHandler_ConcurrentLogoutPrevention(t *testing.T) {
 		PublishDisconnectFunc: func(e events.DataDisconnect) {},
 		DebugPublisherFunc: func(msg string) {
 			if msg == "user logged out" {
-				if atomic.AddInt32(&logoutCompletions, 1) == 1 {
+				if logoutCompletions.Add(1) == 1 {
 					close(logoutCompleted)
 				}
 			}
@@ -882,7 +874,7 @@ func TestSessionErrorHandler_ConcurrentLogoutPrevention(t *testing.T) {
 	for range numGoroutines {
 		wg.Go(func() {
 			<-startSignal
-			atomic.AddInt32(&handlerCalls, 1)
+			handlerCalls.Add(1)
 			handlers := errorRegistry.GetHandlers(core.ErrUnauthorized)
 			for _, handler := range handlers {
 				handler(core.ErrUnauthorized)
@@ -904,9 +896,9 @@ func TestSessionErrorHandler_ConcurrentLogoutPrevention(t *testing.T) {
 
 	time.Sleep(50 * time.Millisecond)
 
-	calls := atomic.LoadInt32(&handlerCalls)
-	starts := atomic.LoadInt32(&logoutStarts)
-	completions := atomic.LoadInt32(&logoutCompletions)
+	calls := handlerCalls.Load()
+	starts := logoutStarts.Load()
+	completions := logoutCompletions.Load()
 
 	assert.Equal(t, int32(numGoroutines), calls, "All goroutines should call the handler")
 	assert.Equal(t, int32(1), starts, "Only one logout should start")
@@ -946,9 +938,9 @@ func TestSessionErrorHandler_ConcurrentAPICallsWithErrors(t *testing.T) {
 		tokenRenewError:  core.ErrUnauthorized,
 	}
 
-	var logoutStarted int32
-	var logoutCompleted int32
-	var concurrentAttempts int32
+	var logoutStarted atomic.Int32
+	var logoutCompleted atomic.Int32
+	var concurrentAttempts atomic.Int32
 	logoutInProgress := make(chan struct{})
 	logoutDone := make(chan struct{})
 
@@ -960,17 +952,17 @@ func TestSessionErrorHandler_ConcurrentAPICallsWithErrors(t *testing.T) {
 		ConfigManager:      cfgManager,
 		PublishLogoutEventFunc: func(e events.DataAuthorization) {
 			if e.EventStatus == events.StatusAttempt {
-				if atomic.CompareAndSwapInt32(&logoutStarted, 0, 1) {
+				if logoutStarted.CompareAndSwap(0, 1) {
 					close(logoutInProgress)
 				} else {
-					atomic.AddInt32(&concurrentAttempts, 1)
+					concurrentAttempts.Add(1)
 				}
 			}
 		},
 		PublishDisconnectFunc: func(e events.DataDisconnect) {},
 		DebugPublisherFunc: func(msg string) {
 			if msg == "user logged out" {
-				if atomic.CompareAndSwapInt32(&logoutCompleted, 0, 1) {
+				if logoutCompleted.CompareAndSwap(0, 1) {
 					close(logoutDone)
 				}
 			}
@@ -1026,10 +1018,10 @@ func TestSessionErrorHandler_ConcurrentAPICallsWithErrors(t *testing.T) {
 
 	wg.Wait()
 
-	assert.Equal(t, int32(1), atomic.LoadInt32(&logoutStarted), "Only one logout should start")
-	assert.Equal(t, int32(1), atomic.LoadInt32(&logoutCompleted), "Only one logout should complete")
+	assert.Equal(t, int32(1), logoutStarted.Load(), "Only one logout should start")
+	assert.Equal(t, int32(1), logoutCompleted.Load(), "Only one logout should complete")
 
-	t.Logf("Concurrent attempts blocked: %d", atomic.LoadInt32(&concurrentAttempts))
+	t.Logf("Concurrent attempts blocked: %d", concurrentAttempts.Load())
 }
 
 // Test that renewal failure with network error doesn't trigger logout
@@ -1101,8 +1093,8 @@ func TestSessionErrorHandler_NetworkErrorDuringRenewal(t *testing.T) {
 	assert.Error(t, err)
 	assert.ErrorIs(t, err, core.ErrUnauthorized, "Should return the API error")
 	assert.True(t, logoutCalled, "Logout is triggered by the second unauthorized error")
-	assert.Equal(t, int32(1), atomic.LoadInt32(&mockAPI.tokenRenewCalls), "Should attempt renewal")
-	assert.Equal(t, int32(2), atomic.LoadInt32(&mockAPI.currentUserCalls), "Should call CurrentUser twice (before and after failed renewal)")
+	assert.Equal(t, int32(1), mockAPI.tokenRenewCalls.Load(), "Should attempt renewal")
+	assert.Equal(t, int32(2), mockAPI.currentUserCalls.Load(), "Should call CurrentUser twice (before and after failed renewal)")
 }
 
 // Test empty/nil token scenarios
@@ -1284,7 +1276,7 @@ func TestSessionErrorHandler_MalformedTokenExpiry(t *testing.T) {
 	assert.Error(t, err)
 	assert.Contains(t, err.Error(), "handling session error")
 	assert.True(t, logoutCalled, "Should trigger logout due to unauthorized during renewal")
-	assert.Equal(t, int32(1), atomic.LoadInt32(&mockAPI.tokenRenewCalls), "Should attempt renewal with malformed expiry")
+	assert.Equal(t, int32(1), mockAPI.tokenRenewCalls.Load(), "Should attempt renewal with malformed expiry")
 }
 
 // Test that verifies logout removes user data

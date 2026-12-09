@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nordvpn/data/models/vpn_protocol.dart';
 import 'package:nordvpn/data/repository/daemon_status_codes.dart';
 import 'package:nordvpn/i18n/strings.g.dart';
 import 'package:nordvpn/settings/account_details_screen.dart';
@@ -272,4 +273,10 @@ FinderBase<TextRangeContext> connectionLimitReachedHelpGuideLink() {
     label,
     descendentOf: find.byKey(ValueKey(DaemonStatusCode.connectionLimitReached)),
   );
+}
+
+Finder vpnProtocolRadio(VpnProtocol protocol) {
+  final protoFinder = find.byKey(VpnSettingsWidgetKeys.protocolRadio(protocol));
+  expect(protoFinder, findsOneWidget);
+  return protoFinder;
 }

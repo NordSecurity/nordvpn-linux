@@ -23,7 +23,7 @@ type techContextRecorder struct {
 }
 
 func newTechTestSubscriber() (*Subscriber, *techContextRecorder) {
-	sub := NewSubscriber("", nil, nil, nil, config.BuildTarget{}, sysinfo.HostInfo{}, "", "", "")
+	sub := NewSubscriber("", nil, nil, nil, config.BuildTarget{}, sysinfo.HostInfo{}, "", "", "", nil)
 	noopDisconnectAmbientMooseFuncs(sub)
 	sub.mooseFuncs.setRTPCurrentState = func(_ bool) uint32 { return 0 }
 	sub.mooseFuncs.sendConnect = func(

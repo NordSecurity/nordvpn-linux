@@ -16,8 +16,8 @@ import 'warmup.dart';
 void main() async {
   WidgetController.hitTestWarningShouldBeFatal = true;
 
-  setUp(() async => await initServiceLocator());
-  tearDown(() async => await sl.reset(dispose: true));
+  setUp(() async => initServiceLocator());
+  tearDown(() async => sl.reset(dispose: true));
 
   runWarmupTests();
   runVpnScreenTests();

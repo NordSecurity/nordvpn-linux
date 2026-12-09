@@ -62,10 +62,12 @@ final class RadioButtonState<T> extends State<RadioButton<T>> {
     isSelected = (widget.value == widget.groupValue);
 
     return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: _onTap,
       child: Padding(
         padding: EdgeInsets.all(radioTheme.padding),
         child: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
             Stack(
               alignment: Alignment.center,

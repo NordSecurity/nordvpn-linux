@@ -1,4 +1,5 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'dart:async';
+
 import 'package:nordvpn/config.dart';
 import 'package:nordvpn/data/models/connect_arguments.dart';
 import 'package:nordvpn/data/models/pause.dart';
@@ -36,12 +37,12 @@ class VpnRepository {
     ConnectArguments args, {
     required UIEvent_ItemName itemName,
   }) {
-    reportUIEvent(
+    unawaited(reportUIEvent(
       _client,
       formReference: UIEvent_FormReference.HOME_SCREEN,
       itemName: itemName,
       itemValue: args.toUIEventItemValue(),
-    );
+    ));
     return _connect(args.toConnectRequest());
   }
 
@@ -61,21 +62,25 @@ class VpnRepository {
   }
 
   Future<int> reconnect(ConnectionParameters args) {
-    reportUIEvent(
-      _client,
-      formReference: UIEvent_FormReference.CONNECTION_INFO,
-      itemName: UIEvent_ItemName.RECONNECT,
+    unawaited(
+      reportUIEvent(
+        _client,
+        formReference: UIEvent_FormReference.CONNECTION_INFO,
+        itemName: UIEvent_ItemName.RECONNECT,
+      ),
     );
     return _connect(args.toConnectRequest());
   }
 
   /// Disconnects from the current VPN server.
   Future<int> disconnect() async {
-    reportUIEvent(
-      _client,
-      formReference: UIEvent_FormReference.HOME_SCREEN,
-      itemName: UIEvent_ItemName.PAUSE,
-      itemValue: UIEvent_ItemValue.PAUSE_DISCONNECT,
+    unawaited(
+      reportUIEvent(
+        _client,
+        formReference: UIEvent_FormReference.HOME_SCREEN,
+        itemName: UIEvent_ItemName.PAUSE,
+        itemValue: UIEvent_ItemValue.PAUSE_DISCONNECT,
+      ),
     );
     final stream = _client.disconnect(Empty());
 
@@ -100,11 +105,13 @@ class VpnRepository {
   }
 
   Future<int> pauseConnection(PauseLength pauseValue) async {
-    reportUIEvent(
-      _client,
-      formReference: UIEvent_FormReference.HOME_SCREEN,
-      itemName: UIEvent_ItemName.PAUSE,
-      itemValue: pauseValue.eventValue,
+    unawaited(
+      reportUIEvent(
+        _client,
+        formReference: UIEvent_FormReference.HOME_SCREEN,
+        itemName: UIEvent_ItemName.PAUSE,
+        itemValue: pauseValue.eventValue,
+      ),
     );
     final response = await _client.pauseConnection(
       PauseRequest(seconds: pauseValue.seconds),

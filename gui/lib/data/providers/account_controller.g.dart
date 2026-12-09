@@ -33,7 +33,7 @@ final class AccountControllerProvider
   AccountController create() => AccountController();
 }
 
-String _$accountControllerHash() => r'3a811031a25601a509d7c8db5903b0551756b67a';
+String _$accountControllerHash() => r'd2c6520acfff929c421874289ba2cf0e074dd25d';
 
 abstract class _$AccountController extends $AsyncNotifier<UserAccount?> {
   FutureOr<UserAccount?> build();

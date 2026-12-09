@@ -1,25 +1,22 @@
 """Logging utilities to make it easier to write to daemon logs."""
 import datetime
 import os
-import sh
+from pathlib import Path
 
 # log file location
-FILE = f"{os.environ['WORKDIR']}/dist/logs/daemon.log"
+FILE = Path(os.environ["WORKDIR"]) / "dist" / "logs" / "daemon.log"
 
 
 def log(data=None):
     """Log test name to the daemon logs or data if provided, but not both."""
-    # Printing this way prints the pure data into a file, going the bash -c echo route
-    # is vulnerable to double quotes character being found and subsequent lines being taken
-    # as pure bash code (and failing as it begins to list processes taking them as commands)
     timestamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
     if data:
-        # Get the current time and format it
-        sh.sudo.bash("-c", f"""cat <<EOF >> {FILE}
-{timestamp}:{data}
-EOF
-""")
+        message = data
     else:
-        test_name = os.environ["PYTEST_CURRENT_TEST"]
-        sh.sudo.bash("-c", f"echo '{timestamp}:{test_name}' >> {FILE}")
-        print(test_name)
+        message = os.environ["PYTEST_CURRENT_TEST"]
+        print(message)
+
+    FILE.parent.mkdir(parents=True, exist_ok=True)
+    with FILE.open("a", encoding="utf-8") as f:
+        f.write(f"{timestamp}:{message}\n")

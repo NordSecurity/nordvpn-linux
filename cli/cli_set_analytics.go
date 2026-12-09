@@ -38,8 +38,8 @@ func (c *cmd) setAnalyticsFlag(flag bool) error {
 	return nil
 }
 
-func (c *cmd) setAnalyticsFlow() error {
-	fmt.Print(MsgConsentAgreement)
+func (c *cmd) triggerSetAnalyticsFlow(title string) error {
+	fmt.Printf("%s\n\n%s", title, MsgConsentAgreement)
 	flag := readForConfirmationBlockUntilValid(os.Stdin, MsgConsentAgreementPrompt)
 
 	return c.setAnalyticsFlag(flag)
@@ -59,5 +59,5 @@ func (c *cmd) SetAnalytics(ctx *cli.Context) error {
 		return c.setAnalyticsFlag(flag)
 	}
 
-	return c.setAnalyticsFlow()
+	return c.triggerSetAnalyticsFlow(MsgConsentAgreementTitle)
 }

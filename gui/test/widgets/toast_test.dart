@@ -111,7 +111,7 @@ void main() {
         ),
       );
 
-      final svgFinder = tester.findSvgWithPath('toast_close_icon.svg');
+      final svgFinder = tester.findSvgWithPath('close_16px.svg');
       expect(svgFinder, findsOneWidget);
 
       final closeButtonFinder = find.ancestor(

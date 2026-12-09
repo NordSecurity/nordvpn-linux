@@ -70,8 +70,8 @@ final class AdvancedListTile extends StatelessWidget {
                               : MainAxisAlignment.spaceBetween,
                           crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
-                            if (title != null) title!,
-                            if (center != null) center!,
+                            ?title,
+                            ?center,
                             // show trailing when it needs to be on the same line
                             if (trailingLocation == TrailingLocation.top &&
                                 trailing != null)

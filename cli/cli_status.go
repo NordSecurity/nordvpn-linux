@@ -51,67 +51,59 @@ func Status(resp *pb.StatusResponse) string {
 		state = "Paused"
 	}
 	var b strings.Builder
-	b.WriteString(fmt.Sprintf("Status: %s\n", state))
+	fmt.Fprintf(&b, "Status: %s\n", state)
 
 	if resp.PauseRemainingDurationSec != 0 {
 		duration := formatDuration(resp.PauseRemainingDurationSec)
-		b.WriteString(fmt.Sprintf("Pause time left: %s\n", duration))
+		fmt.Fprintf(&b, "Pause time left: %s\n", duration)
 	}
 
 	if resp.Name != "" {
-		b.WriteString(fmt.Sprintf("Server: %s\n", resp.Name))
+		fmt.Fprintf(&b, "Server: %s\n", resp.Name)
 	}
 
 	if resp.Hostname != "" {
-		b.WriteString(fmt.Sprintf("Hostname: %s\n", resp.Hostname))
+		fmt.Fprintf(&b, "Hostname: %s\n", resp.Hostname)
 	}
 
 	if resp.Ip != "" {
-		b.WriteString(fmt.Sprintf("IP: %s\n", resp.Ip))
+		fmt.Fprintf(&b, "IP: %s\n", resp.Ip)
 	}
 
 	if resp.Country != "" {
-		b.WriteString(fmt.Sprintf("Country: %s\n", resp.Country))
+		fmt.Fprintf(&b, "Country: %s\n", resp.Country)
 	}
 
 	if resp.City != "" {
-		b.WriteString(fmt.Sprintf("City: %s\n", resp.City))
+		fmt.Fprintf(&b, "City: %s\n", resp.City)
 	}
 
 	if group := client.SpecialtyGroupLabel(resp); group != "" {
-		b.WriteString(fmt.Sprintf("Group: %s\n", group))
+		fmt.Fprintf(&b, "Group: %s\n", group)
 	}
 
 	if resp.Uptime != -1 {
-		b.WriteString(
-			fmt.Sprintf("Protocol: %s\n", resp.VpnProtocol.DisplayName()),
-		)
+		fmt.Fprintf(&b, "Protocol: %s\n", resp.VpnProtocol.DisplayName())
 
-		b.WriteString(
-			fmt.Sprintf("Post-quantum VPN: %s\n",
-				internal.Title(nstrings.GetBoolLabel(resp.PostQuantum))),
-		)
+		fmt.Fprintf(&b, "Post-quantum VPN: %s\n",
+			internal.Title(nstrings.GetBoolLabel(resp.PostQuantum)))
 
 		if resp.VpnProtocol.IsNordWhisper() {
-			b.WriteString(
-				fmt.Sprintf("ECH: %s\n",
-					internal.Title(nstrings.GetBoolLabel(resp.Ech))),
-			)
+			fmt.Fprintf(&b, "ECH: %s\n",
+				internal.Title(nstrings.GetBoolLabel(resp.Ech)))
 		}
 	}
 
 	// show transfer rates only if running
 	if resp.Download != 0 || resp.Upload != 0 {
-		b.WriteString(fmt.Sprintf(
-			"Transfer: %s received, %s sent\n",
-			uint64ToHumanBytes(resp.Download), uint64ToHumanBytes(resp.Upload)),
-		)
+		fmt.Fprintf(&b, "Transfer: %s received, %s sent\n",
+			uint64ToHumanBytes(resp.Download), uint64ToHumanBytes(resp.Upload))
 	}
 
 	if resp.Uptime != -1 {
 		// truncate to skip milliseconds from being displayed
 		uptime := time.Duration(resp.Uptime).Truncate(1000 * time.Millisecond)
-		b.WriteString(fmt.Sprintf("Uptime: %s\n", durafmt.Parse(uptime).String()))
+		fmt.Fprintf(&b, "Uptime: %s\n", durafmt.Parse(uptime).String())
 	}
 	return b.String()
 }

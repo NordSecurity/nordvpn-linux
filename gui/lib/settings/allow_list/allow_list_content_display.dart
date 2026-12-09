@@ -101,7 +101,7 @@ final class AllowListContentDisplay extends StatelessWidget {
                   Spacer(),
                   BinButton(
                     semanticLabel: '${t.ui.delete} ${subnet.value}',
-                    onPressed: () async => await onDeleted(subnet: subnet),
+                    onPressed: () async => onDeleted(subnet: subnet),
                   ),
                 ],
               ),
@@ -149,7 +149,7 @@ final class AllowListContentDisplay extends StatelessWidget {
                     Spacer(),
                     BinButton(
                       semanticLabel: _portDeleteLabel(port),
-                      onPressed: () async => await onDeleted(port: port),
+                      onPressed: () async => onDeleted(port: port),
                     ),
                   ],
                 ),

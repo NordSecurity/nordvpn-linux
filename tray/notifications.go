@@ -13,7 +13,16 @@ import (
 	"github.com/NordSecurity/nordvpn-linux/log"
 )
 
-const actionKeyOpenHelpGuide = "open-connection-limit-help-guide"
+const (
+	actionKeyOpenHelpGuide = "open-connection-limit-help-guide"
+	actionKeyOpenLoginPage = "open-login-page"
+)
+
+const (
+	labelOpenLoginPage               = "Open login page"
+	loginPageNotOpenedMessage        = "Couldn't open your browser. Open the login page to continue logging in."
+	loginPageNotOpenedWithURLMessage = "Couldn't open your browser. Open this link to continue logging in: %s"
+)
 
 // gatedNotifier suppresses every alert, even Urgent ones,
 // until the tray has completed its sync with the daemon.
@@ -109,6 +118,24 @@ func (ti *Instance) connectionResultAlert(out *pb.Payload) *alert.AlertBuilder {
 		// NOTE: connection success is not handled here on purpose
 	}
 	return nil
+}
+
+// continueLoginInBrowserAlert adds a button to login popup, since some desktops will not allow
+// to click or copy a URL in the body
+func (ti *Instance) continueLoginInBrowserAlert(url string) *alert.AlertBuilder {
+	bodyWithURL := fmt.Sprintf(loginPageNotOpenedWithURLMessage, url)
+	openLoginPage := func() {
+		if err := ti.openURI(url); err != nil {
+			log.Systray.Errorf("failed to open login page: %v", err)
+			ti.n.Alert(bodyWithURL).Urgent().Show()
+		}
+	}
+
+	return ti.n.Alert(loginPageNotOpenedMessage).
+		BodyWithoutActions(bodyWithURL).
+		Action(actionKeyOpenLoginPage, labelOpenLoginPage, openLoginPage).
+		Action(alert.DefaultActionKey, labelOpenLoginPage, openLoginPage).
+		Urgent()
 }
 
 func (ti *Instance) trustedPassURLOrDefault(defaultURL string, trustedPassURL string) string {

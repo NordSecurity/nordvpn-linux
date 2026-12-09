@@ -7,6 +7,7 @@ import (
 )
 
 var (
+	//nolint:goconst // statuses share messages on purpose
 	IncomingStatus = map[pb.Status]string{
 		pb.Status_REQUESTED:            "waiting for download",
 		pb.Status_ONGOING:              "downloading",
@@ -30,6 +31,7 @@ var (
 		pb.Status_FILE_REJECTED:        "the receiver has declined the file transfer",
 		pb.Status_PENDING:              "pending",
 	}
+	//nolint:goconst // statuses share messages on purpose
 	FileStatus = map[pb.Status]string{
 		pb.Status_SUCCESS:                  "completed",
 		pb.Status_CANCELED:                 "canceled",

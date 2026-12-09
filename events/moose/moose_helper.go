@@ -81,50 +81,6 @@ func hasDedicatedServerService(services core.ServicesResponse) bool {
 	)
 }
 
-// TODO (LVPN-11418) - Replace with purchases
-func findPayment(payments []core.PaymentResponse) (core.Payment, bool) {
-	// Sort by CreatedAt descending
-	slices.SortFunc(payments, func(a core.PaymentResponse, b core.PaymentResponse) int {
-		return -a.Payment.CreatedAt.Compare(b.Payment.CreatedAt)
-	})
-
-	// Find first element matching criteria
-	index := slices.IndexFunc(payments, isPaymentValid)
-	if index < 0 {
-		return core.Payment{}, false
-	}
-
-	return payments[index].Payment, true
-}
-
-// TODO (LVPN-11418) - Replace with purchases
-func findOrder(p core.Payment, orders []core.Order) (core.Order, bool) {
-	// Find order matching the payment
-	if p.Subscription.MerchantID != 25 && p.Subscription.MerchantID != 3 {
-		return core.Order{}, false
-	}
-	index := slices.IndexFunc(orders, func(o core.Order) bool {
-		var cmpID int
-		switch p.Subscription.MerchantID {
-		case 3:
-			cmpID = o.ID
-		case 25:
-			cmpID = o.RemoteID
-		}
-		return p.Payer.OrderID == cmpID
-	})
-	if index < 0 {
-		return core.Order{}, false
-	}
-
-	return orders[index], true
-}
-
-// isPaymentValid reports whether the payment has a valid status
-func isPaymentValid(pr core.PaymentResponse) bool {
-	return isAcceptedPaymentStatus(pr.Payment.Status)
-}
-
 func isAcceptedPaymentStatus(status string) bool {
 	return status == "done" ||
 		status == "chargeback" ||

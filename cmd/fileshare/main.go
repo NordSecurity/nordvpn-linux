@@ -98,7 +98,7 @@ func main() {
 		drainStart(eventsDBPath)
 	}
 
-	if err := os.Remove(internal.FileshareSocket); err != nil && !errors.Is(err, os.ErrNotExist) {
+	if err := os.RemoveAll(internal.FileshareSocket); err != nil && !errors.Is(err, os.ErrNotExist) {
 		log.Warn("failed to remove old socket file:", err)
 	}
 

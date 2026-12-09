@@ -56,10 +56,6 @@ type RawCombinedAPI interface {
 
 // SubscriptionAPI is responsible for fetching the subscription data of the user
 type RawSubscriptionAPI interface {
-	// Orders returns a list of orders done by the user
-	Orders(token string) ([]Order, error)
-	// Payments returns a list of payments done by the user
-	Payments(token string) ([]PaymentResponse, error)
 	// Purchases returns the cached purchase information (orders, plans, payments, subscriptions) for the authenticated user
 	Purchases(token string) (PurchasesResult, error)
 }
@@ -642,30 +638,6 @@ func (api *SimpleClientAPI) Logout(token string) error {
 	defer resp.Body.Close()
 
 	return nil
-}
-
-func (api *SimpleClientAPI) Orders(token string) ([]Order, error) {
-	return getData[[]Order](api, token, urlOrders)
-}
-
-func (api *SimpleClientAPI) Payments(token string) ([]PaymentResponse, error) {
-	return getData[[]PaymentResponse](api, token, urlPayments)
-}
-
-// getData calls a HTTP get request for the endpoints requiring authentication and returns the
-// requested data.
-func getData[T any](api *SimpleClientAPI, token string, url string) (T, error) {
-	var data T
-	resp, err := api.request(url, http.MethodGet, nil, token)
-	if err != nil {
-		return data, fmt.Errorf("executing HTTP GET request: %w", err)
-	}
-	defer resp.Body.Close()
-	if err := json.NewDecoder(resp.Body).Decode(&data); err != nil {
-		return data, fmt.Errorf("decoding data from JSON: %w", err)
-	}
-
-	return data, nil
 }
 
 // Fetches purchases from the core API

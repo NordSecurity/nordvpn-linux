@@ -301,7 +301,7 @@ func (d *DeviceKeyManagerImpl) registerMeshnet(deviceKey string,
 	peer, err := d.meshnetRegistry.Register(token, cmesh.Machine{
 		HardwareID:      cfg.MachineID,
 		PublicKey:       d.keyGenerator.Public(deviceKey),
-		OS:              cmesh.OperatingSystem{Name: "linux", Distro: distroName},
+		OS:              cmesh.OperatingSystem{Name: "linux", Distro: distroName}, //nolint:goconst // API value
 		SupportsRouting: true,
 	})
 	if errors.Is(err, core.ErrConflict) {

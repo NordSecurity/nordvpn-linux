@@ -170,18 +170,6 @@ func (s *smartClientAPI) CreateUser(email, password string) (*UserCreateResponse
 	return s.wrapped.CreateUser(email, password)
 }
 
-func (s *smartClientAPI) Orders() ([]Order, error) {
-	return callWithToken(s.store, func(token string) ([]Order, error) {
-		return s.wrapped.Orders(token)
-	})
-}
-
-func (s *smartClientAPI) Payments() ([]PaymentResponse, error) {
-	return callWithToken(s.store, func(token string) ([]PaymentResponse, error) {
-		return s.wrapped.Payments(token)
-	})
-}
-
 func (s *smartClientAPI) Purchases() (PurchasesResult, error) {
 	return callWithToken(s.store, func(token string) (PurchasesResult, error) {
 		return s.wrapped.Purchases(token)

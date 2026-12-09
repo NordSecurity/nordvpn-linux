@@ -185,7 +185,7 @@ final class AccountController extends _$AccountController
       if (next is AsyncData && next.value != null) {
         _serversList = next.value!;
         // servers list changed then refresh user info
-        _refreshAccount();
+        await _refreshAccount();
       }
     });
 
@@ -197,7 +197,7 @@ final class AccountController extends _$AccountController
     if (type == LoginEventType.LOGOUT) {
       _updateState(null);
     } else {
-      _refreshAccount();
+      await _refreshAccount();
     }
   }
 

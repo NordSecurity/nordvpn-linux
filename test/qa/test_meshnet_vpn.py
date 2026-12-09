@@ -3,7 +3,7 @@ import time
 import pytest
 
 import lib
-from lib import daemon, meshnet, network, settings, ssh
+from lib import daemon, meshnet, network, settings, ssh, CliToggle
 from lib.shell import sh_no_tty
 
 ssh_client = ssh.Ssh("qa-peer", "root", "root")
@@ -35,7 +35,7 @@ def test_killswitch_exitnode_vpn(lan_discovery: bool, local: bool):
     ssh_client.meshnet.set_permissions(my_ip, routing=True, local=local, incoming=True)
 
     try:
-        ssh_client.exec_command(f"nordvpn set lan-discovery {'on' if lan_discovery else 'off'}")
+        ssh_client.exec_command(f"nordvpn set lan-discovery {CliToggle.ON if lan_discovery else CliToggle.OFF}")
     except RuntimeError as err:
         if "already set" not in err.args[0]:
             raise
@@ -91,13 +91,13 @@ def test_connect_set_mesh_off():
     sh_no_tty.nordvpn.connect()
     assert daemon.is_connected(), "Daemon should be connected to VPN"
     assert network.is_available(), "Network should be available when connected to VPN"
-    sh_no_tty.nordvpn.set.mesh.off()
+    sh_no_tty.nordvpn.set.mesh(CliToggle.OFF)
     assert daemon.is_connected(), "Daemon should remain connected after turning off mesh"
     assert network.is_available(), "Network should be available after turning off mesh"
     sh_no_tty.nordvpn.disconnect()
     assert not daemon.is_connected(), "Daemon should be disconnected after disconnect"
     assert network.is_available(), "Network should be available after disconnect"
-    sh_no_tty.nordvpn.set.mesh.on()
+    sh_no_tty.nordvpn.set.mesh(CliToggle.ON)
     assert not daemon.is_connected(), "Daemon should not be connected after turning on mesh"
     assert network.is_available(), "Network should be available after turning on mesh"
 
@@ -110,8 +110,8 @@ def test_set_defaults_when_connected_2nd_set(vpn_protocol):
 
     daemon.restart() # Temporary solution to avoid Firewall staying enabled in settings - LVPN-4121
 
-    sh_no_tty.nordvpn.set.firewall("off")
-    sh_no_tty.nordvpn.set.protection("on")
+    sh_no_tty.nordvpn.set.firewall(CliToggle.OFF)
+    sh_no_tty.nordvpn.set.protection(CliToggle.ON)
 
     sh_no_tty.nordvpn.connect()
     assert "Status: Connected" in sh_no_tty.nordvpn.status(), "Status should show connected"
@@ -120,7 +120,7 @@ def test_set_defaults_when_connected_2nd_set(vpn_protocol):
     assert settings.is_meshnet_enabled(), "Meshnet should be enabled"
     assert settings.is_rtp_enabled(), "RTP should be enabled"
 
-    assert "Settings were successfully restored to defaults." in sh_no_tty.nordvpn.set.defaults("--logout"), "Settings restore should show success message"
+    assert "Settings were successfully restored to defaults." in lib.set_defaults_wrapped("--logout"), "Settings restore should show success message"
 
     assert "Status: Disconnected" in sh_no_tty.nordvpn.status(), "Status should show disconnected after restore"
 

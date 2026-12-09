@@ -25,7 +25,9 @@ RUN apt-get update && \
         # deb package tools
         devscripts \
         # conntrack used in tests
-        conntrack && \
+        conntrack \
+        # ssh client used in CI
+        openssh-client nmap && \
     # make sure, that Docker does not hang during installation, when we get TUI screen
     yes yes | DEBIAN_FRONTEND=teletype dpkg-reconfigure wireshark-common && \
     # cleanup

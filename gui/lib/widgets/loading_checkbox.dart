@@ -82,7 +82,7 @@ final class _LoadingCheckboxState extends State<LoadingCheckbox> {
   Future<void> _toggle() async {
     assert(widget.onChanged != null);
     _loadingManager.startLoading();
-    widget.onChanged!
+    await widget.onChanged!
         .call(!_value)
         .then((_) {
           _loadingManager.stopLoading(false);

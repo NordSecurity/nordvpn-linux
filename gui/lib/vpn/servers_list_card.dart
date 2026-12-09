@@ -242,8 +242,7 @@ final class _ServersListCardState extends State<ServersListCard> {
                     left: appTheme.horizontalSpaceVerySmall,
                   ),
                   title: Text(fastestServerLabel, style: appTheme.body),
-                  onTap: () async =>
-                      await widget.onSelected(ConnectArguments()),
+                  onTap: () async => widget.onSelected(ConnectArguments()),
                 );
               }
               // adjust for additional quick connect tile if specified
@@ -251,7 +250,7 @@ final class _ServersListCardState extends State<ServersListCard> {
               return widget.itemFactory.forCountry(
                 context: context,
                 country: servers[idx],
-                onTap: (args) async => await widget.onSelected(args),
+                onTap: (args) async => widget.onSelected(args),
                 enabled: widget.enabled,
               );
             },
@@ -364,7 +363,7 @@ final class _ServersListCardState extends State<ServersListCard> {
               type: ServerType.dedicatedIP,
               servers: accountInfo.dedicatedIpServers ?? [],
               subtitle: subtitle,
-              onTap: (args) {
+              onTap: (args) async {
                 if (!accountInfo.hasDipSubscription) {
                   ref
                       .read(popupsProvider.notifier)
@@ -375,7 +374,7 @@ final class _ServersListCardState extends State<ServersListCard> {
                   ref.read(popupsProvider.notifier).show(PopupCodes.chooseDip);
                   return;
                 }
-                widget.onSelected(args);
+                await widget.onSelected(args);
               },
               showDetails: () => _showDetailsForSpecialtyServer(
                 context: context,
@@ -394,12 +393,12 @@ final class _ServersListCardState extends State<ServersListCard> {
 
   // shows the popup with the servers when ... button is pressed,
   // for a specialty group
-  void _showDetailsForSpecialtyServer({
+  Future<void> _showDetailsForSpecialtyServer({
     required BuildContext context,
     required WidgetRef ref,
     required ServerType type,
     required List<CountryServersGroup> servers,
-  }) {
+  }) async {
     // If there are more than 2 cities or more than 1 city in a country,
     // then show the view with the search.
     // Because if a country has more than 1 server it can be expanded,
@@ -417,7 +416,7 @@ final class _ServersListCardState extends State<ServersListCard> {
 
     final shouldShowStaticList = (numberOfCities <= 2);
 
-    DialogFactory.showPopover(
+    await DialogFactory.showPopover(
       context: context,
       icon: widget.imagesManager.forSpecialtyServer(type),
       title: labelForServerType(type),
@@ -430,15 +429,15 @@ final class _ServersListCardState extends State<ServersListCard> {
         servers: servers,
         allowServerNameSearch: true,
         specialtyServer: type,
-        onTap: (args) {
+        onTap: (args) async {
           DialogFactory.close(context);
-          widget.onSelected(args);
+          await widget.onSelected(args);
         },
         withQuickConnectTile: widget.withQuickConnectTile,
       ),
-      onButtonClicked: () {
+      onButtonClicked: () async {
         // quick connect is pressed
-        widget.onSelected(ConnectArguments(specialtyGroup: type));
+        await widget.onSelected(ConnectArguments(specialtyGroup: type));
       },
     );
   }
@@ -451,7 +450,10 @@ final class _ServersListCardState extends State<ServersListCard> {
   ) {
     return SearchableServersList.forServersList(
       leadingWidget: IconButton(
-        icon: DynamicThemeImage("back_arrow.svg"),
+        icon: Semantics(
+          label: t.ui.back,
+          child: DynamicThemeImage("back_arrow.svg"),
+        ),
         onPressed: () {
           setState(() {
             _showSearchView = false;

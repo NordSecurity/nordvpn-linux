@@ -2,7 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:nordvpn/theme/input_theme.dart';
 import 'package:nordvpn/theme/interactive_list_view_theme.dart';
+import 'package:nordvpn/widgets/dynamic_theme_image.dart';
 import 'package:searchable_listview/searchable_listview.dart';
 import 'package:nordvpn/i18n/strings.g.dart';
 
@@ -18,7 +21,6 @@ final class InteractiveListView extends StatefulWidget {
   final List<dynamic> items;
   final Widget Function(BuildContext context, dynamic item) itemBuilder;
   final List<dynamic> Function(String query, List<dynamic> items) filter;
-  final TextStyle searchBarSize;
   final TextEditingController? searchTextController;
   final int beginSearchAfter;
 
@@ -30,7 +32,6 @@ final class InteractiveListView extends StatefulWidget {
     required this.itemBuilder,
     required this.filter,
     required this.noResultsFoundWidget,
-    required this.searchBarSize,
     required this.showEmptyListAtStartup,
     this.searchTextController,
     required this.beginSearchAfter,
@@ -112,10 +113,12 @@ class _InteractiveListViewState extends State<InteractiveListView> {
 
   void _announceNoResults(String query) {
     final message = t.ui.noResultsFor(searchStr: query);
-    SemanticsService.sendAnnouncement(
-      View.of(context),
-      message,
-      Directionality.of(context),
+    unawaited(
+      SemanticsService.sendAnnouncement(
+        View.of(context),
+        message,
+        Directionality.of(context),
+      ),
     );
   }
 
@@ -123,7 +126,24 @@ class _InteractiveListViewState extends State<InteractiveListView> {
   Widget build(BuildContext context) {
     final listView = _buildSearchableList(context);
     _searchFieldNodeFocus.requestFocus();
-    return listView;
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      includeSemantics: false,
+      onKeyEvent: _onKeyEvent,
+      child: listView,
+    );
+  }
+
+  KeyEventResult _onKeyEvent(FocusNode node, KeyEvent event) {
+    if (event is KeyDownEvent &&
+        event.logicalKey == LogicalKeyboardKey.escape &&
+        _searchFieldNodeFocus.hasPrimaryFocus &&
+        _activeController.text.isNotEmpty) {
+      _activeController.clear();
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
   }
 
   Widget _buildSearchableList(BuildContext context) {
@@ -133,36 +153,132 @@ class _InteractiveListViewState extends State<InteractiveListView> {
     }
 
     final theme = context.interactiveListViewTheme;
-    return SearchableList<dynamic>(
-      focusNode: _searchFieldNodeFocus,
-      searchTextController: widget.searchTextController ?? _searchController,
-      displaySearchIcon: true,
-      maxLines: 1,
-      textStyle: widget.searchBarSize,
-      itemBuilder: (item) => widget.itemBuilder(context, item),
-      initialList: initialItems,
-      filter: (query) => _getFilteredResults(query),
-      emptyWidget: _emptyResultsWidget(),
-      inputDecoration: InputDecoration(
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(theme.borderRadius),
-          borderSide: BorderSide(
-            color: theme.borderColor,
-            width: theme.borderWidth,
+    final leadingWidget = widget.leadingWidget;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            if (leadingWidget != null) ...[
+              SizedBox.square(
+                dimension: theme.leadingWidgetSize,
+                child: leadingWidget,
+              ),
+              SizedBox(width: theme.leadingWidgetGap),
+            ],
+            Expanded(child: _buildSearchField(context, theme)),
+          ],
+        ),
+        Expanded(
+          child: SearchableList<dynamic>(
+            focusNode: _searchFieldNodeFocus,
+            searchTextController: _activeController,
+            showSearchField: false,
+            itemBuilder: (item) => widget.itemBuilder(context, item),
+            initialList: initialItems,
+            filter: (query) => _getFilteredResults(query),
+            emptyWidget: _emptyResultsWidget(),
+            listViewPadding: EdgeInsets.only(top: theme.verticalSpaceSmall),
+            closeKeyboardWhenScrolling: true,
           ),
         ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(theme.borderRadius),
-          borderSide: BorderSide(
-            color: theme.focusBorderColor,
-            width: theme.borderWidth,
+      ],
+    );
+  }
+
+  Widget _buildSearchField(
+    BuildContext context,
+    InteractiveListViewTheme theme,
+  ) {
+    final borderColor = _hasNoResults() ? theme.errorBorderColor : null;
+    final hasQuery = _activeController.text.isNotEmpty;
+    final padding = theme.contentPadding;
+    final hintText = widget.searchHintText;
+
+    return Stack(
+      children: [
+        Semantics(
+          label: widget.searchHintText,
+          child: TextField(
+            controller: _activeController,
+            focusNode: _searchFieldNodeFocus,
+            style: theme.textStyle,
+            maxLines: 1,
+            decoration: InputDecoration(
+              enabledBorder: OutlineInputBorder(
+                borderRadius: theme.borderRadius,
+                borderSide: BorderSide(
+                  color: borderColor ?? theme.borderColor,
+                  width: theme.borderWidth,
+                ),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: theme.borderRadius,
+                borderSide: BorderSide(
+                  color: borderColor ?? theme.focusBorderColor,
+                  width: theme.borderWidth,
+                ),
+              ),
+              contentPadding: EdgeInsetsDirectional.only(
+                start: padding.left,
+                top: padding.top,
+                bottom: padding.bottom,
+                end: hasQuery
+                    ? theme.clearButtonEndPadding +
+                          theme.clearButtonSize +
+                          theme.clearButtonGap
+                    : padding.right,
+              ),
+              visualDensity: VisualDensity.standard,
+              hint: hintText == null
+                  ? null
+                  : ExcludeSemantics(
+                      child: Text(
+                        hintText,
+                        style: theme.textStyle.copyWith(
+                          color: Theme.of(
+                            context,
+                          ).inputDecorationTheme.hintStyle?.color,
+                        ),
+                      ),
+                    ),
+            ),
           ),
         ),
-        hintText: widget.searchHintText,
-        icon: widget.leadingWidget,
+        if (hasQuery)
+          PositionedDirectional(
+            end: theme.clearButtonEndPadding,
+            top: 0,
+            bottom: 0,
+            child: Center(child: _buildClearIcon(context.inputTheme, theme)),
+          ),
+      ],
+    );
+  }
+
+  bool _hasNoResults() {
+    final query = _activeController.text;
+    return query.length >= widget.beginSearchAfter &&
+        _getFilteredResults(query).isEmpty;
+  }
+
+  Widget _buildClearIcon(
+    InputTheme inputTheme,
+    InteractiveListViewTheme theme,
+  ) {
+    return IconButton(
+      padding: EdgeInsets.zero,
+      constraints: BoxConstraints.tightFor(
+        width: theme.clearButtonSize,
+        height: theme.clearButtonSize,
       ),
-      listViewPadding: EdgeInsets.only(top: theme.verticalSpaceSmall),
-      closeKeyboardWhenScrolling: true,
+      color: inputTheme.icon.color,
+      icon: Semantics(
+        label: t.a11y.clear,
+        child: DynamicThemeImage("close_16px.svg"),
+      ),
+      onPressed: _activeController.clear,
     );
   }
 

@@ -12,7 +12,7 @@ import sh
 from lib.shell import sh_no_tty
 from lib import network
 
-from . import daemon, info, logging, login, ssh
+from . import CliToggle, daemon, info, logging, login, ssh
 
 PEER_USERNAME = login.get_credentials("qa-peer").email
 LOCAL_TOKEN = login.get_credentials("default").token
@@ -75,8 +75,10 @@ class TestUtils:
         daemon.start_peer(ssh_client)
         login.login_as("default")
         login.login_as("qa-peer", ssh_client)
-        sh_no_tty.nordvpn.set.meshnet.on()
-        ssh_client.exec_command("nordvpn set mesh on")
+        sh_no_tty.nordvpn.set.pq(CliToggle.OFF)
+        sh_no_tty.nordvpn.set.meshnet(CliToggle.ON)
+        ssh_client.exec_command(f"nordvpn set pq {CliToggle.OFF}")
+        ssh_client.exec_command(f"nordvpn set mesh {CliToggle.ON}")
         revoke_all_invites()
         revoke_all_invites_in_peer(ssh_client)
         add_peer(ssh_client)
@@ -90,8 +92,7 @@ class TestUtils:
         sh_no_tty.nordvpn.set.defaults("--logout", "--off-killswitch")
         daemon.stop_peer(ssh_client)
         daemon.stop()
-        sh_no_tty.sudo.iptables("-F")
-        ssh_client.exec_command("sudo iptables -F")
+        TestUtils.deallowlist_ssh(ssh_client)
 
 
     @staticmethod
@@ -100,6 +101,18 @@ class TestUtils:
             ssh_client.exec_command(f"sudo iptables -t mangle -A {' '.join(rules)}")
         for rules in TestUtils.ssh_allowlist_rule_args(False, fwmark):
             sh_no_tty.sudo.iptables("-t", "mangle", "-A", *rules)
+
+    @staticmethod
+    def deallowlist_ssh(ssh_client: ssh.Ssh):
+        sh_no_tty.sudo.iptables("-F")
+        ssh_client.exec_command("sudo iptables -F")
+
+    @staticmethod
+    def deallowlist_and_disconnect_ssh(ssh_client: ssh.Ssh):
+        """Clean up iptables and close SSH connection to peer."""
+        sh_no_tty.sudo.iptables("-F")
+        ssh_client.exec_command("sudo iptables -F")
+        ssh_client.disconnect()
 
     @staticmethod
     def ssh_allowlist_rule_args(incoming: bool, fwmark: int) -> list[list[str]]:

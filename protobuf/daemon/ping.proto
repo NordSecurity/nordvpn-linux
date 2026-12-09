@@ -10,4 +10,5 @@ message PingResponse {
   int64 minor = 3;
   int64 patch = 4;
   string metadata = 5;
+  string latest_version = 6;
 }

@@ -9,6 +9,7 @@ import (
 
 	"github.com/NordSecurity/systray"
 
+	"github.com/NordSecurity/nordvpn-linux/client"
 	"github.com/NordSecurity/nordvpn-linux/config"
 	"github.com/NordSecurity/nordvpn-linux/daemon/pb"
 	"github.com/NordSecurity/nordvpn-linux/internal"
@@ -34,10 +35,9 @@ const (
 	labelActiveGoroutines      = "Active goroutines"
 	labelActiveGoroutinesCount = "Active goroutines: %d"
 	labelQuit                  = "Quit"
-	labelLoggedInAs            = "Account"
+	labelAccount               = "Account"
 	labelLogOut                = "Log out"
-	labelNotLoggedIn           = "Not logged in"
-	labelLogIn                 = "Log in"
+	labelLogIn                 = "Log in..."
 	labelSettings              = "Settings"
 	labelOpenGUI               = "Open NordVPN app"
 	labelDownloadGUI           = "Download NordVPN app"
@@ -59,9 +59,8 @@ const (
 	tooltipSpecialtyServers    = "Select Specialty server"
 	tooltipActiveGoroutines    = "Shows number of active background processes"
 	tooltipQuit                = "Close NordVPN tray application"
-	tooltipLoggedInAs          = "Your current account"
+	tooltipAccount             = "Account information"
 	tooltipLogOut              = "Sign out of your NordVPN account"
-	tooltipNotLoggedIn         = "Sign in required to use VPN"
 	tooltipLogIn               = "Sign in to your NordVPN account"
 	tooltipSettings            = "Configure application preferences"
 	tooltipOpenGUI             = "Open the NordVPN app"
@@ -145,7 +144,6 @@ func addDebugSection(ti *Instance) {
 		return
 	}
 
-	systray.AddSeparator()
 	m := systray.AddMenuItem(labelActiveGoroutines, tooltipActiveGoroutines)
 	m.Disable()
 	go func() {
@@ -163,13 +161,14 @@ func addDebugSection(ti *Instance) {
 			}
 		}
 	}()
+	systray.AddSeparator()
 }
 
 func buildQuitButton(ti *Instance) {
 	if ti == nil {
 		return
 	}
-	systray.AddSeparator()
+
 	m := systray.AddMenuItem(labelQuit, tooltipQuit)
 	m.Enable()
 	go func() {
@@ -194,11 +193,9 @@ func buildDaemonErrorSection(ti *Instance) {
 		return
 	}
 
-	if ti.state.daemonAvailable {
-		systray.AddSeparator()
-	}
 	mError := systray.AddMenuItem(ti.state.daemonError, ti.state.daemonError)
 	mError.Disable()
+	systray.AddSeparator()
 }
 
 func buildConnectionSection(ti *Instance) {
@@ -521,37 +518,50 @@ func handleSpecialtyServerClick(ti *Instance, item *systray.MenuItem, server str
 	})
 }
 
-func buildAccountSection(ti *Instance) {
+func buildAppSection(ti *Instance) {
 	if ti == nil {
 		return
 	}
-	if !ti.state.daemonAvailable {
-		return
-	}
 
+	buildGUIItem(ti)
+	buildSettingsMenu(ti)
+	buildAccountMenu(ti)
 	systray.AddSeparator()
-	if ti.state.loggedIn {
-		if ti.state.accountName != "" {
-			m := systray.AddMenuItem(labelLoggedInAs, tooltipLoggedInAs)
-			m.Disable()
+}
 
-			item := systray.AddMenuItem(ti.state.accountName, ti.state.accountName)
-			item.Disable()
-		}
-
-		item := systray.AddMenuItem(labelLogOut, tooltipLogOut)
-		go handleLogoutClick(ti, item)
+func buildAccountMenu(ti *Instance) {
+	if ti == nil {
+		return
+	}
+	if !ti.state.daemonAvailable || !ti.state.loggedIn {
 		return
 	}
 
-	loginTitle := systray.AddMenuItem(labelNotLoggedIn, tooltipNotLoggedIn)
-	loginTitle.Disable()
+	accountMenu := systray.AddMenuItem(labelAccount, tooltipAccount)
+	if ti.state.accountName != "" {
+		accountNameItem := accountMenu.AddSubMenuItem(ti.state.accountName, ti.state.accountName)
+		accountNameItem.Disable()
+		accountMenu.AddSeparator()
+	}
+
+	logoutItem := accountMenu.AddSubMenuItem(labelLogOut, tooltipLogOut)
+	go handleLogoutClick(ti, logoutItem)
+}
+
+func buildLoginSection(ti *Instance) {
+	if ti == nil {
+		return
+	}
+	if !ti.state.daemonAvailable || ti.state.loggedIn {
+		return
+	}
 
 	item := systray.AddMenuItem(labelLogIn, tooltipLogIn)
 	go handleLoginClick(ti, item)
+	systray.AddSeparator()
 }
 
-func buildSettingsSection(ti *Instance) {
+func buildSettingsMenu(ti *Instance) {
 	if ti == nil {
 		return
 	}
@@ -586,13 +596,12 @@ func buildSettingsSubitems(ti *Instance, menu *systray.MenuItem) {
 	go handleTrayOption(ti, trayCheckbox)
 }
 
-func buildGUISection(ti *Instance) {
+func buildGUIItem(ti *Instance) {
 	if ti == nil {
 		return
 	}
 
-	systray.AddSeparator()
-	if isGUIAvailable() {
+	if client.IsGUIInstalled() {
 		item := systray.AddMenuItem(labelOpenGUI, tooltipOpenGUI)
 		handleMenuItemClick(item, ti.openGUI)
 	} else {

@@ -81,21 +81,23 @@ final class TokenInfo extends _$TokenInfo implements AccountObserver {
     }
 
     // start an async refresh of the token
-    _updateToken();
+    await _updateToken();
     return uri;
   }
 
   @override
-  void onAccountChanged(LoginEventType type) {
+  Future<void> onAccountChanged(LoginEventType type) async {
     if (type == LoginEventType.LOGOUT) {
       state = AsyncData(null);
     } else {
-      _updateToken();
+      await _updateToken();
     }
   }
 
   @override
-  void onAccountModified(AccountModification accountModification) {
-    _updateToken();
+  Future<void> onAccountModified(
+    AccountModification accountModification,
+  ) async {
+    await _updateToken();
   }
 }

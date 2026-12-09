@@ -105,6 +105,7 @@ Example: nordvpn set %s on`
 	AccountTokenUnauthorizedError = "Your credentials did not work. Try logging out and back in again. If the issue persists, please contact our customer support."
 	AccountCantFetchVPNService    = "We couldn't load your %s service data. If the issue persists, please contact our customer support."
 	UpdateAvailableMessage        = "A new version of NordVPN is available!\nPlease update the app."
+	UpdateAvailableVersionMessage = "NordVPN %s is available.\nSee what's changed: https://github.com/NordSecurity/nordvpn-linux/releases"
 	DisconnectNotConnected        = "You are not connected to NordVPN."
 	DisconnectConnectionRating    = "How satisfied are you with your VPN connection? Rate from 1 (very dissatisfied) to 5 (very satisfied). Type '%s rate [1-5]'"
 
@@ -363,20 +364,21 @@ Provide a [transfer_id] argument to list files in the specified transfer.`
 	SetDefaultsLogoutFlagText        = "Log out after restoring settings to their default values. Example: nordvpn set defaults --logout"
 	SetDefaultsOffKillswitchFlagText = "Turn off Kill Switch when restoring settings to their default values. Example: nordvpn set defaults --off-killswitch"
 
-	AnalyticsPolicyLink = "https://my.nordaccount.com/legal/privacy-policy/?utm_medium=app&utm_source=nordvpn-linux-cli&utm_campaign=settings_account-privacy_policy&nm=app&ns=nordvpn-linux-cli&nc=settings-privacy_policy"
-	MsgConsentAgreement = `We value your privacy.
+	AnalyticsPolicyLink           = "https://my.nordaccount.com/legal/privacy-policy/?utm_medium=app&utm_source=nordvpn-linux-cli&utm_campaign=settings_account-privacy_policy&nm=app&ns=nordvpn-linux-cli&nc=settings-privacy_policy"
+	MsgConsentAgreementLoginTitle = "Before you log in, choose whether to help improve NordVPN."
+	MsgConsentAgreementTitle      = "Choose whether to help improve NordVPN."
+	MsgConsentAgreement           = `NordVPN can collect limited app performance data, such as app stability and feature usage information. This helps us find issues faster and improve the Linux app.
 
-That's why we want to be transparent about what data you agree to give us. We only collect the bare minimum of information required to offer a smooth and stable VPN experience.
+This does not include your browsing activity. Your VPN traffic remains private regardless of your choice.
 
-By pressing "y" (yes), you allow us to collect and use limited app performance data. This helps us keep our features relevant to your needs and fix issues faster, as explained in our Privacy Policy.
-` + AnalyticsPolicyLink + `
+Privacy Policy: ` + AnalyticsPolicyLink + `
 
-Press "n" (no) to send only the essential data our app needs to work.
-
-Your browsing activities remain private, regardless of your choice.
+Allow limited app performance data collection?
+  y - Yes, share limited app performance data
+  n - No, send only the essential data, required for the app to work
 
 `
-	MsgConsentAgreementPrompt = "Do you allow us to collect and use limited app performance data? (y/n)"
+	MsgConsentAgreementPrompt = "Your choice: [y/n]"
 
 	MsgRemoveNarrowConfirmPrompt = "The range you are trying to add includes previously allowed subnets. To prevent conflicts, we'll delete the redundant ones. Do you want to remove overlapping subnets?"
 

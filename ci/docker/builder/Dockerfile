@@ -52,7 +52,9 @@ RUN dpkg --add-architecture i386 && \
         nftables \
         conntrack \
         libsystemd-dev \
-        file && \
+        file \
+        elfutils \
+        gettext-base && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/*
 
@@ -65,4 +67,8 @@ RUN ln -s /usr/lib/arm-linux-gnueabihf/libxml2.so /usr/lib/arm-linux-gnueabi/lib
     ldconfig
     # Install gocover-cobertura which is used for test coverage visualization in the diff view
 RUN go install github.com/boumenot/gocover-cobertura@latest && \
+    go install github.com/goreleaser/nfpm/v2/cmd/nfpm@d0d484200d974e7ac6d06ed6d5f02d82d4952b3f && \
+    go install github.com/goreleaser/chglog/cmd/chglog@f22c2a6f688d1d20958839794c5d5b84ccfc9ef3 && \
+    go install github.com/magefile/mage@9e91a03eaa438d0d077aca5654c7757141536a60 && \
+    go install github.com/google/go-licenses@5348b744d0983d85713295ea08a20cca1654a45e && \
     go clean -cache -modcache

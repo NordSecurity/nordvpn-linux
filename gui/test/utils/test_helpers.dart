@@ -101,8 +101,9 @@ extension Helper on WidgetTester {
     GrpcServer.instance.account.delayDuration = skipLoadingScreen
         ? Duration.zero
         : Duration(seconds: 3);
+    GrpcServer.instance.appSettings.delayDuration = Duration(milliseconds: 100);
     if (appSettings != null) {
-      GrpcServer.instance.appSettings.replaceSettings(appSettings);
+      await GrpcServer.instance.appSettings.replaceSettings(appSettings);
     }
 
     await pumpWidget(
@@ -144,7 +145,7 @@ extension Helper on WidgetTester {
 
     // the mock replies on the real event loop, not on the test's fake clock
     await runAsync(() async {
-      await daemon.appSettings.setSettings(vpnProtocol: vpnProtocol);
+      await daemon.appSettings.updateSettings(vpnProtocol: vpnProtocol);
       await pumpEventQueue();
     });
 
@@ -208,5 +209,13 @@ extension Helper on WidgetTester {
   // id is a value from DaemonStatusCode
   Finder findPopupWithId(int id) {
     return find.byKey(ValueKey(id));
+  }
+
+  bool isPopupVisible({required int popupId, required String popupTitle}) {
+    final popup = findPopupWithId(popupId);
+    expect(popup, findsOne);
+
+    final title = find.descendant(matching: find.text(popupTitle), of: popup);
+    return title.evaluate().isNotEmpty;
   }
 }

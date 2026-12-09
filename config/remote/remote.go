@@ -238,14 +238,12 @@ func isNetworkRetryable(err error) bool {
 	}
 
 	// check for network operation errors (includes DNS resolution failures)
-	var opErr *net.OpError
-	if errors.As(err, &opErr) {
+	if _, ok := errors.AsType[*net.OpError](err); ok {
 		return true
 	}
 
 	// check for DNS errors that may contain network errors in their message
-	var dnsErr *net.DNSError
-	if errors.As(err, &dnsErr) {
+	if dnsErr, ok := errors.AsType[*net.DNSError](err); ok {
 		// check if the DNS error message contains network-related errors
 		errMsg := dnsErr.Error()
 		if strings.Contains(errMsg, "network is unreachable") ||
@@ -318,8 +316,7 @@ func (c *CdnRemoteConfig) download() (bool, error) {
 		if err != nil {
 			log.Errorf("failed downloading feature [%s] remote config: %v", feature.name, err)
 
-			var downloadErr *DownloadError
-			if errors.As(err, &downloadErr) {
+			if downloadErr, ok := errors.AsType[*DownloadError](err); ok {
 				c.analytics.EmitDownloadFailureEvent(ClientCli, feature.name, *downloadErr)
 			}
 			if isNetworkRetryable(err) {

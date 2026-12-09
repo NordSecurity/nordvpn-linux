@@ -38,8 +38,7 @@ func handlePsError(out []byte, err error) error {
 		return nil
 	}
 
-	var exiterr *exec.ExitError
-	if errors.As(err, &exiterr) {
+	if _, ok := errors.AsType[*exec.ExitError](err); ok {
 		// ps returns error when no processes are shown. We do not treat such cases as errors.
 		if len(out) == 0 {
 			return nil

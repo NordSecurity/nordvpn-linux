@@ -51,7 +51,7 @@ final class FullScreenError extends StatelessWidget {
               Padding(
                 padding: EdgeInsets.only(top: appTheme.verticalSpaceMedium),
                 child: LoadingElevatedButton(
-                  onPressed: () async => await errorData.retryCallback!(),
+                  onPressed: () async => errorData.retryCallback!(),
                   child: Text(t.ui.tryAgain),
                 ),
               ),

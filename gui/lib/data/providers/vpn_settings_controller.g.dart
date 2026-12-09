@@ -20,7 +20,7 @@ final class VpnSettingsControllerProvider
         argument: null,
         retry: null,
         name: r'vpnSettingsControllerProvider',
-        isAutoDispose: true,
+        isAutoDispose: false,
         dependencies: null,
         $allTransitiveDependencies: null,
       );
@@ -34,7 +34,7 @@ final class VpnSettingsControllerProvider
 }
 
 String _$vpnSettingsControllerHash() =>
-    r'37b6a4eb03c947036bd441ef83e447dc0288a247';
+    r'97a698a379d27df2643323855cee7502d8ae83e7';
 
 abstract class _$VpnSettingsController
     extends $AsyncNotifier<ApplicationSettings> {

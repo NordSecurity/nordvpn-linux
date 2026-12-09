@@ -21,18 +21,18 @@ UIEvent buildUIEvent({
 
 /// Sends a UI analytics event to the daemon via the dedicated
 /// ReportUIEvent RPC. The call is fire-and-forget.
-void reportUIEvent(
+Future<void> reportUIEvent(
   DaemonClient client, {
   required UIEvent_FormReference formReference,
   required UIEvent_ItemName itemName,
   UIEvent_ItemType itemType = UIEvent_ItemType.CLICK,
   UIEvent_ItemValue? itemValue,
-}) {
+}) async {
   final event = buildUIEvent(
     formReference: formReference,
     itemName: itemName,
     itemType: itemType,
     itemValue: itemValue,
   );
-  client.reportUIEvent(event);
+  await client.reportUIEvent(event);
 }

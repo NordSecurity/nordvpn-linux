@@ -24,6 +24,7 @@ const PingResponse$json = {
     {'1': 'minor', '3': 3, '4': 1, '5': 3, '10': 'minor'},
     {'1': 'patch', '3': 4, '4': 1, '5': 3, '10': 'patch'},
     {'1': 'metadata', '3': 5, '4': 1, '5': 9, '10': 'metadata'},
+    {'1': 'latest_version', '3': 6, '4': 1, '5': 9, '10': 'latestVersion'},
   ],
 };
 
@@ -31,4 +32,5 @@ const PingResponse$json = {
 final $typed_data.Uint8List pingResponseDescriptor = $convert.base64Decode(
     'CgxQaW5nUmVzcG9uc2USEgoEdHlwZRgBIAEoA1IEdHlwZRIUCgVtYWpvchgCIAEoA1IFbWFqb3'
     'ISFAoFbWlub3IYAyABKANSBW1pbm9yEhQKBXBhdGNoGAQgASgDUgVwYXRjaBIaCghtZXRhZGF0'
-    'YRgFIAEoCVIIbWV0YWRhdGE=');
+    'YRgFIAEoCVIIbWV0YWRhdGESJQoObGF0ZXN0X3ZlcnNpb24YBiABKAlSDWxhdGVzdFZlcnNpb2'
+    '4=');

@@ -5,7 +5,7 @@ DEFAULT_USER=${SUDO_USER:-"$(logname 2> /dev/null)"}
 if [[ ! "$DEFAULT_USER" || "$DEFAULT_USER" == "root" ]]; then
     DEFAULT_USER=$(id -un -- "1000" 2> /dev/null)
 fi
-DEFAULT_USER_ID=$(id -u ${DEFAULT_USER})
+DEFAULT_USER_ID=$(id -u "${DEFAULT_USER}")
 ENV=$(ps --no-headers -o comm 1)
 NORDVPN_GROUP="nordvpn"
 ADD_USER_MESSAGE="Adding user '$DEFAULT_USER' to the group '$NORDVPN_GROUP'"
@@ -24,18 +24,19 @@ groupAddedMessage="By default the user '$DEFAULT_USER' was added to the '$NORDVP
 userModMessage="To allow other users to control the application run 'usermod -aG $NORDVPN_GROUP otheruser'."
 userDelMessage="To limit access exclusively to the root user, remove all users from the '$NORDVPN_GROUP' group."
 helpMessage="If you need help using the app, use the command 'nordvpn --help'."
-importantUpdateMessage=$'NordVPN updated with improved server communication security.\nPlease update other installations too, since older versions will stop working soon.'
-separatorLine="------------------------------------------------------------------------------------"
+changelogMessage="See what changed: https://github.com/NordSecurity/nordvpn-linux/releases"
 
 # Colors only when output is a terminal that supports them
 COLOR_RED=""
 COLOR_BLUE=""
+COLOR_GREEN=""
 COLOR_TEXT=""
 BOLD=""
 RESET_COLOR=""
 if [[ -t 1 && "$TERM" != "dumb" ]]; then
     COLOR_RED=$'\e[1;31m' # bold; red
     COLOR_BLUE=$'\e[38;5;63m'
+    COLOR_GREEN=$'\e[38;2;111;166;122m' # #6FA67A
     COLOR_TEXT=$'\e[39m' # terminal's default text color
     BOLD=$'\e[1m'
     RESET_COLOR=$'\e[0m'
@@ -132,6 +133,9 @@ case "$1" in
         echo "$helpMessage"
     ;;
     2)
+        # both old and new versions are still installed at this point, the new one is listed last
+        echo "${COLOR_GREEN}NordVPN has been updated to $(rpm -q --qf '%{VERSION}\n' nordvpn 2>/dev/null | tail -n1).${RESET_COLOR}"
+        echo "${COLOR_GREEN}${changelogMessage}${RESET_COLOR}"
         # On upgrade add user only if group did not exist before
         if [[ "$groupCreated" -eq 0 ]]; then
             if [[ "$DEFAULT_USER" ]]; then
@@ -141,14 +145,5 @@ case "$1" in
         fi
     ;;
 esac
-
-# Shown on both: fresh install and upgrade
-echo
-echo "${COLOR_RED}${separatorLine}"
-echo
-echo "${importantUpdateMessage}"
-echo
-echo "${separatorLine}${RESET_COLOR}"
-echo
 
 exit 0

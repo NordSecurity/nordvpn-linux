@@ -3,7 +3,6 @@ import 'package:nordvpn/data/models/recent_connections.dart';
 import 'package:nordvpn/grpc/grpc_service.dart';
 import 'package:nordvpn/pb/daemon/service.pbgrpc.dart';
 import 'package:nordvpn/pb/daemon/recent_connections.pb.dart';
-import 'package:riverpod/riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'recent_connections_repository.g.dart';

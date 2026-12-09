@@ -10,14 +10,6 @@ func NewMockSubscriptionAPI() *MockSubscriptionAPI {
 	return &MockSubscriptionAPI{}
 }
 
-func (m *MockSubscriptionAPI) Orders() ([]core.Order, error) {
-	return []core.Order{}, nil
-}
-
-func (m *MockSubscriptionAPI) Payments() ([]core.PaymentResponse, error) {
-	return []core.PaymentResponse{}, nil
-}
-
 func (m *MockSubscriptionAPI) Purchases() (core.PurchasesResult, error) {
 	if m.PurchasesFunc != nil {
 		return m.PurchasesFunc()

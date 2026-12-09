@@ -11,8 +11,16 @@ part of 'input_theme.dart';
 
 mixin _$InputThemeTailorMixin on ThemeExtension<InputTheme> {
   double get height;
+  EdgeInsetsGeometry get contentPadding;
+  BorderRadius get borderRadius;
+  Color get fillColor;
   TextStyle get textStyle;
+  TextStyle get hintStyle;
   TextStyle get errorStyle;
+  double get iconSize;
+  double get suffixIconWidth;
+  Size get clearButtonSize;
+  EdgeInsetsGeometry get statusMessagePadding;
   EnabledStyle get enabled;
   FocusedStyle get focused;
   ErrorStyle get error;
@@ -22,8 +30,16 @@ mixin _$InputThemeTailorMixin on ThemeExtension<InputTheme> {
   @override
   InputTheme copyWith({
     double? height,
+    EdgeInsetsGeometry? contentPadding,
+    BorderRadius? borderRadius,
+    Color? fillColor,
     TextStyle? textStyle,
+    TextStyle? hintStyle,
     TextStyle? errorStyle,
+    double? iconSize,
+    double? suffixIconWidth,
+    Size? clearButtonSize,
+    EdgeInsetsGeometry? statusMessagePadding,
     EnabledStyle? enabled,
     FocusedStyle? focused,
     ErrorStyle? error,
@@ -32,8 +48,16 @@ mixin _$InputThemeTailorMixin on ThemeExtension<InputTheme> {
   }) {
     return InputTheme(
       height: height ?? this.height,
+      contentPadding: contentPadding ?? this.contentPadding,
+      borderRadius: borderRadius ?? this.borderRadius,
+      fillColor: fillColor ?? this.fillColor,
       textStyle: textStyle ?? this.textStyle,
+      hintStyle: hintStyle ?? this.hintStyle,
       errorStyle: errorStyle ?? this.errorStyle,
+      iconSize: iconSize ?? this.iconSize,
+      suffixIconWidth: suffixIconWidth ?? this.suffixIconWidth,
+      clearButtonSize: clearButtonSize ?? this.clearButtonSize,
+      statusMessagePadding: statusMessagePadding ?? this.statusMessagePadding,
       enabled: enabled ?? this.enabled,
       focused: focused ?? this.focused,
       error: error ?? this.error,
@@ -47,8 +71,18 @@ mixin _$InputThemeTailorMixin on ThemeExtension<InputTheme> {
     if (other is! InputTheme) return this as InputTheme;
     return InputTheme(
       height: t < 0.5 ? height : other.height,
+      contentPadding: t < 0.5 ? contentPadding : other.contentPadding,
+      borderRadius: t < 0.5 ? borderRadius : other.borderRadius,
+      fillColor: Color.lerp(fillColor, other.fillColor, t)!,
       textStyle: TextStyle.lerp(textStyle, other.textStyle, t)!,
+      hintStyle: TextStyle.lerp(hintStyle, other.hintStyle, t)!,
       errorStyle: TextStyle.lerp(errorStyle, other.errorStyle, t)!,
+      iconSize: t < 0.5 ? iconSize : other.iconSize,
+      suffixIconWidth: t < 0.5 ? suffixIconWidth : other.suffixIconWidth,
+      clearButtonSize: t < 0.5 ? clearButtonSize : other.clearButtonSize,
+      statusMessagePadding: t < 0.5
+          ? statusMessagePadding
+          : other.statusMessagePadding,
       enabled: enabled.lerp(other.enabled, t),
       focused: focused.lerp(other.focused, t),
       error: error.lerp(other.error, t),
@@ -63,10 +97,33 @@ mixin _$InputThemeTailorMixin on ThemeExtension<InputTheme> {
         (other.runtimeType == runtimeType &&
             other is InputTheme &&
             const DeepCollectionEquality().equals(height, other.height) &&
+            const DeepCollectionEquality().equals(
+              contentPadding,
+              other.contentPadding,
+            ) &&
+            const DeepCollectionEquality().equals(
+              borderRadius,
+              other.borderRadius,
+            ) &&
+            const DeepCollectionEquality().equals(fillColor, other.fillColor) &&
             const DeepCollectionEquality().equals(textStyle, other.textStyle) &&
+            const DeepCollectionEquality().equals(hintStyle, other.hintStyle) &&
             const DeepCollectionEquality().equals(
               errorStyle,
               other.errorStyle,
+            ) &&
+            const DeepCollectionEquality().equals(iconSize, other.iconSize) &&
+            const DeepCollectionEquality().equals(
+              suffixIconWidth,
+              other.suffixIconWidth,
+            ) &&
+            const DeepCollectionEquality().equals(
+              clearButtonSize,
+              other.clearButtonSize,
+            ) &&
+            const DeepCollectionEquality().equals(
+              statusMessagePadding,
+              other.statusMessagePadding,
             ) &&
             const DeepCollectionEquality().equals(enabled, other.enabled) &&
             const DeepCollectionEquality().equals(focused, other.focused) &&
@@ -83,8 +140,16 @@ mixin _$InputThemeTailorMixin on ThemeExtension<InputTheme> {
     return Object.hash(
       runtimeType.hashCode,
       const DeepCollectionEquality().hash(height),
+      const DeepCollectionEquality().hash(contentPadding),
+      const DeepCollectionEquality().hash(borderRadius),
+      const DeepCollectionEquality().hash(fillColor),
       const DeepCollectionEquality().hash(textStyle),
+      const DeepCollectionEquality().hash(hintStyle),
       const DeepCollectionEquality().hash(errorStyle),
+      const DeepCollectionEquality().hash(iconSize),
+      const DeepCollectionEquality().hash(suffixIconWidth),
+      const DeepCollectionEquality().hash(clearButtonSize),
+      const DeepCollectionEquality().hash(statusMessagePadding),
       const DeepCollectionEquality().hash(enabled),
       const DeepCollectionEquality().hash(focused),
       const DeepCollectionEquality().hash(error),
@@ -97,8 +162,17 @@ mixin _$InputThemeTailorMixin on ThemeExtension<InputTheme> {
 extension InputThemeBuildContextProps on BuildContext {
   InputTheme get inputTheme => Theme.of(this).extension<InputTheme>()!;
   double get height => inputTheme.height;
+  EdgeInsetsGeometry get contentPadding => inputTheme.contentPadding;
+  BorderRadius get borderRadius => inputTheme.borderRadius;
+  Color get fillColor => inputTheme.fillColor;
   TextStyle get textStyle => inputTheme.textStyle;
+  TextStyle get hintStyle => inputTheme.hintStyle;
   TextStyle get errorStyle => inputTheme.errorStyle;
+  double get iconSize => inputTheme.iconSize;
+  double get suffixIconWidth => inputTheme.suffixIconWidth;
+  Size get clearButtonSize => inputTheme.clearButtonSize;
+  EdgeInsetsGeometry get statusMessagePadding =>
+      inputTheme.statusMessagePadding;
   EnabledStyle get enabled => inputTheme.enabled;
   FocusedStyle get focused => inputTheme.focused;
   ErrorStyle get error => inputTheme.error;

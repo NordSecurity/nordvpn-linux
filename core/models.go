@@ -143,73 +143,12 @@ type CurrentUserResponse struct {
 	CreatedOn string `json:"created_at"`
 }
 
-type Order struct {
-	ID       int    `json:"id,omitempty"`
-	RemoteID int    `json:"remote_id,omitempty"`
-	Status   string `json:"status,omitempty"`
-	Plans    Plans  `json:"plans,omitempty"`
-}
-
-type PaymentResponse struct {
-	Payment Payment `json:"payment"`
-}
-
-type Payment struct {
-	CreatedAt    time.Time    `json:"created_at"`
-	Subscription Subscription `json:"subscription"`
-	Status       string       `json:"status,omitempty"`
-	Payer        Payer        `json:"payer"`
-	Amount       float32      `json:"amount,omitempty"`
-	Currency     string       `json:"currency,omitempty"`
-	Provider     string       `json:"provider,omitempty"`
-}
-
-func (p *Payment) UnmarshalJSON(data []byte) error {
-	type Alias Payment
-	aux := &struct {
-		CreatedAt string `json:"created_at"`
-		Amount    string `json:"amount"`
-		*Alias
-	}{
-		Alias: (*Alias)(p),
-	}
-	if err := json.Unmarshal(data, &aux); err != nil {
-		return err
-	}
-	t, err := time.Parse(internal.ServerDateFormat, aux.CreatedAt)
-	if err != nil {
-		return fmt.Errorf("parsing created_at: %w", err)
-	}
-
-	amount, err := strconv.ParseFloat(aux.Amount, 32)
-	if err != nil {
-		return fmt.Errorf("parsing amount: %w", err)
-	}
-
-	p.CreatedAt = t
-	p.Amount = float32(amount)
-	return nil
-}
-
-type Subscription struct {
-	MerchantID        int32  `json:"merchant_id,omitempty"`
-	FrequencyInterval int32  `json:"frequency_interval,omitempty"`
-	FrequencyUnit     string `json:"frequency_unit,omitempty"`
-	Status            string `json:"status,omitempty"`
-}
-
-type Payer struct {
-	OrderID int `json:"order_id,omitempty"`
-}
-
 type TokenRenewResponse struct {
 	Token      string `json:"token"`
 	RenewToken string `json:"renew_token"`
 	ExpiresAt  string `json:"expires_at"`
 	UpdatedAt  string `json:"updated_at"`
 }
-
-type Plans []Plan
 
 type TrustedPassTokenResponse struct {
 	OwnerID string `json:"owner_id"`
@@ -218,15 +157,6 @@ type TrustedPassTokenResponse struct {
 
 type MultifactorAuthStatusResponse struct {
 	Status string `json:"status"`
-}
-
-type Plan struct {
-	ID         int32  `json:"id"`
-	Identifier string `json:"identifier"`
-	Type       string `json:"type"`
-	Title      string `json:"title"`
-	Cost       string `json:"cost"`
-	Currency   string `json:"currency"`
 }
 
 type Technologies []Technology

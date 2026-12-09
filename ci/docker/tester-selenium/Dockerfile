@@ -1,4 +1,4 @@
-FROM ghcr.io/nordsecurity/nordvpn-linux/tester:1.6.3
+FROM ghcr.io/nordsecurity/nordvpn-linux/tester:1.7.1
 
 LABEL org.opencontainers.image.source=https://github.com/NordSecurity/nordvpn-linux
 
@@ -17,7 +17,7 @@ RUN curl -L https://packages.mozilla.org/apt/repo-signing-key.gpg -o /etc/apt/ke
     rm -rf /var/lib/apt/lists/*
 
 # Install selenium
-RUN python3 -m pip install --no-cache-dir -r /tmp/requirements.txt && rm -rf /tmp/*
+RUN python3 -m pip install --break-system-packages --no-cache-dir -r /tmp/requirements.txt && rm -rf /tmp/*
 
 # Install geckodriver for selenium tests
 RUN url=$(curl -s https://api.github.com/repos/mozilla/geckodriver/releases/latest | jq -r \

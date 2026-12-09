@@ -5,7 +5,7 @@ import pytest
 import sh
 
 import lib
-from lib import daemon, logging, meshnet, network, ssh, capture_utils
+from lib import daemon, logging, meshnet, network, ssh, capture_utils, CliToggle
 from lib.shell import sh_no_tty
 
 ssh_client = ssh.Ssh("qa-peer", "root", "root")
@@ -51,7 +51,7 @@ def test_killswitch_exitnode(lan_discovery: bool, local: bool):
         if "already allowed" not in err.args[0]:
             raise
     try:
-        ssh_client.exec_command(f"nordvpn set lan-discovery {'on' if lan_discovery else 'off'}")
+        ssh_client.exec_command(f"nordvpn set lan-discovery {CliToggle.ON if lan_discovery else CliToggle.OFF}")
     except RuntimeError as err:
         if "already set" not in err.args[0]:
             raise
@@ -205,7 +205,7 @@ def test_routing_access_LAN():
 
 @pytest.mark.core_meshnet
 def test_routing_access_LAN_when_LAN_discovery_is_on():
-    sh_no_tty.nordvpn.set("lan-discovery", "on")
+    sh_no_tty.nordvpn.set("lan-discovery", CliToggle.ON)
     peer_list = meshnet.PeerList.from_str(sh_no_tty.nordvpn.mesh.peer.list())
     peer_hostname = peer_list.get_external_peer().hostname
     this_device = peer_list.get_this_device()
@@ -243,7 +243,7 @@ def test_route_to_peer_status_valid():
     connect_time = time.monotonic()
 
     time.sleep(5)
-    sh.ping("-c", "1", "-w", "1", "103.86.96.100")
+    sh_no_tty.ping("-c", "1", "-w", "1", "103.86.96.100")
 
     status_output = sh_no_tty.nordvpn.status().lstrip("\r -")
     status_time = time.monotonic()
@@ -288,7 +288,7 @@ def test_route_to_peer_status_valid():
 def test_route_to_peer_that_is_disconnected():
     peer_hostname = meshnet.PeerList.from_str(sh_no_tty.nordvpn.mesh.peer.list()).get_external_peer().name()
 
-    ssh_client.exec_command("nordvpn set mesh off")
+    ssh_client.exec_command(f"nordvpn set mesh {CliToggle.OFF}")
 
     # Needed for peer to show up as disconnected
     daemon.stop()

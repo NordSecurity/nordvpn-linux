@@ -26,27 +26,12 @@ func JobVersionCheck(dm *DataManager, api *RepoAPI, statePublisher *state.StateP
 			return
 		}
 
-		// Get info from repo and convert data to strings
-		var versionStrings []string
-		switch api.packageType {
-		default: // default is `deb` e.g. if under Arch - check deb repo for new version
-			fallthrough
-		case internal.PackageTypeDeb, internal.PackageTypeUnknown:
-			data, err := api.DebianFileList()
-			if err != nil {
-				dm.SetVersionData(vdata.version, false)
-				publishVersionHealthStatus(dm, statePublisher)
-				return
-			}
-			versionStrings = ParseDebianVersions(data)
-		case internal.PackageTypeRpm:
-			data, err := api.RpmFileList()
-			if err != nil {
-				dm.SetVersionData(vdata.version, false)
-				publishVersionHealthStatus(dm, statePublisher)
-				return
-			}
-			versionStrings = ParseRpmVersions(data)
+		versionStrings, err := api.Versions()
+		if err != nil {
+			log.Warn("app version check failed:", err)
+			dm.SetVersionData(vdata.version, false)
+			publishVersionHealthStatus(dm, statePublisher)
+			return
 		}
 		// Convert currentVersion strings to a format that's easier to compare
 		versions := StringsToVersions(versionStrings)

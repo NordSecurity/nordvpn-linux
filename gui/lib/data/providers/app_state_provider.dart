@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nordvpn/data/models/app_settings.dart';
 import 'package:nordvpn/data/repository/app_state_repository.dart';
 import 'package:nordvpn/data/models/recent_connections.dart';
@@ -72,7 +71,7 @@ class AppStateChange {
     // from daemon, so this is useful only for the first time.
     _maybeInitSettings(settingsRepository);
 
-    _startEventsListener();
+    unawaited(_startEventsListener());
   }
 
   void _maybeInitSettings(VpnSettingsRepository settingsRepository) {
@@ -136,8 +135,8 @@ class AppStateChange {
     _recentConnectionsListObservers.remove(observer);
   }
 
-  void _startEventsListener() {
-    _stateSubscription?.cancel();
+  Future<void> _startEventsListener() async {
+    await _stateSubscription?.cancel();
     _stateSubscription = _appStateRepository.stream.listen(
       (value) {
         logger.d("app state received $value");
@@ -168,8 +167,8 @@ class AppStateChange {
       onDone: () {
         logger.f("app state listener closed");
         // TODO: check if there is a safer way instead of recursive call
-        Future.delayed(Duration(seconds: 3), () {
-          _startEventsListener();
+        Future.delayed(Duration(seconds: 3), () async {
+          await _startEventsListener();
         });
       },
     );
@@ -243,7 +242,7 @@ class AppStateChange {
       return;
     }
 
-    _vpnRepository.fetchServers().then((servers) {
+    await _vpnRepository.fetchServers().then((servers) {
       for (final observer in _serversListObservers) {
         observer.onServersListChanged(servers);
       }
@@ -255,17 +254,19 @@ class AppStateChange {
       return;
     }
 
-    _vpnRepository.fetchRecentConnections(maxRecentConnections).then((
-      response,
-    ) {
-      final connections = response.connections
-          .map((pb) => RecentConnection.fromPb(pb))
-          .toList();
+    unawaited(
+      _vpnRepository.fetchRecentConnections(maxRecentConnections).then((
+        response,
+      ) {
+        final connections = response.connections
+            .map((pb) => RecentConnection.fromPb(pb))
+            .toList();
 
-      for (final obs in _recentConnectionsListObservers) {
-        obs.onRecentConnectionsListChanged(connections);
-      }
-    });
+        for (final obs in _recentConnectionsListObservers) {
+          obs.onRecentConnectionsListChanged(connections);
+        }
+      }),
+    );
   }
 }
 

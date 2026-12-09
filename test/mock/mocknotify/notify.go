@@ -3,8 +3,10 @@ package mocknotify
 import "github.com/esiqveland/notify"
 
 type UpstreamNotifierMock struct {
-	NextID uint32
-	Sent   []notify.Notification
+	NextID          uint32
+	Sent            []notify.Notification
+	Capabilities    []string
+	CapabilitiesErr error
 }
 
 func (f *UpstreamNotifierMock) SendNotification(n notify.Notification) (uint32, error) {
@@ -15,7 +17,7 @@ func (f *UpstreamNotifierMock) SendNotification(n notify.Notification) (uint32, 
 }
 
 func (f *UpstreamNotifierMock) GetCapabilities() ([]string, error) {
-	return nil, nil
+	return f.Capabilities, f.CapabilitiesErr
 }
 
 func (f *UpstreamNotifierMock) GetServerInformation() (notify.ServerInformation, error) {

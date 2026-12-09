@@ -390,6 +390,7 @@ func TestMigrateAutoconnectTarget(t *testing.T) {
 			configManager := newMockConfigManager()
 			configManager.c = config.Config{
 				AutoConnectData: config.AutoConnectData{
+					//nolint:staticcheck
 					ServerTag: test.inTag,
 					Country:   test.inCountry,
 					City:      test.inCity,
@@ -599,6 +600,7 @@ func TestMigrateDeprecatedAutoconnectToSpecificServer(t *testing.T) {
 
 			cfg := config.Config{
 				AutoConnectData: config.AutoConnectData{
+					//nolint:staticcheck
 					ServerTag: test.currentServerTag,
 				},
 			}

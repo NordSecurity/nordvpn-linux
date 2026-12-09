@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 
@@ -63,10 +65,12 @@ final class _AnnounceOnShowState extends State<AnnounceOnShow> {
     if (!mounted || !MediaQuery.supportsAnnounceOf(context)) return;
     if (ModalRoute.isCurrentOf(context) == false) return;
 
-    SemanticsService.sendAnnouncement(
-      View.of(context),
-      widget.announcement(),
-      Directionality.of(context),
+    unawaited(
+      SemanticsService.sendAnnouncement(
+        View.of(context),
+        widget.announcement(),
+        Directionality.of(context),
+      ),
     );
   }
 

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nordvpn/config.dart';
@@ -141,8 +143,7 @@ class _LoginFormState extends ConsumerState<LoginForm> {
     return LoadingOutlinedButton(
       onPressed: _isKillSwitchOn
           ? null
-          : () async =>
-                await ref.read(accountControllerProvider.notifier).register(),
+          : () async => ref.read(accountControllerProvider.notifier).register(),
       child: SizedBox(
         width: double.infinity, // force it to take all parent's width
         child: Center(child: Text(t.ui.createAccount)),
@@ -184,7 +185,7 @@ final class _LoginButtonState extends ConsumerState<LoginButton> {
   }
 
   void loginWithTimeout() {
-    ref.read(accountControllerProvider.notifier).login();
+    unawaited(ref.read(accountControllerProvider.notifier).login());
   }
 
   Widget _progressIndicator(LoginButtonProgressIndicatorTheme theme) {

@@ -1,4 +1,5 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'dart:async';
+
 import 'package:nordvpn/pb/daemon/account.pb.dart';
 import 'package:nordvpn/pb/daemon/common.pb.dart';
 import 'package:nordvpn/pb/daemon/login.pb.dart';
@@ -21,10 +22,12 @@ final class AccountRepository {
       _doLogin(LoginType.LoginType_SIGNUP);
 
   Future<LoginOAuth2Response> _doLogin(LoginType type) async {
-    reportUIEvent(
-      _client,
-      formReference: UIEvent_FormReference.GUI,
-      itemName: UIEvent_ItemName.LOGIN,
+    unawaited(
+      reportUIEvent(
+        _client,
+        formReference: UIEvent_FormReference.GUI,
+        itemName: UIEvent_ItemName.LOGIN,
+      ),
     );
     return await _client.loginOAuth2(LoginOAuth2Request(type: type));
   }
@@ -39,10 +42,12 @@ final class AccountRepository {
 
   /// Logs out the current user.
   Future<int> logout() async {
-    reportUIEvent(
-      _client,
-      formReference: UIEvent_FormReference.GUI,
-      itemName: UIEvent_ItemName.LOGOUT,
+    unawaited(
+      reportUIEvent(
+        _client,
+        formReference: UIEvent_FormReference.GUI,
+        itemName: UIEvent_ItemName.LOGOUT,
+      ),
     );
     final result = await _client.logout(LogoutRequest(revokeToken: false));
     return result.type.toInt();

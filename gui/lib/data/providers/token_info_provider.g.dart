@@ -33,7 +33,7 @@ final class TokenInfoProvider
   TokenInfo create() => TokenInfo();
 }
 
-String _$tokenInfoHash() => r'c84ab93770116ddb78911d4aea328e9d118de23d';
+String _$tokenInfoHash() => r'f3fc907436d7afdd445b67b9f04e1ff5bfc0f644';
 
 abstract class _$TokenInfo extends $AsyncNotifier<TokenInfoResponse?> {
   FutureOr<TokenInfoResponse?> build();

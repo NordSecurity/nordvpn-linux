@@ -7,6 +7,7 @@ import 'package:nordvpn/data/models/vpn_status.dart';
 import 'package:nordvpn/data/providers/app_state_provider.dart';
 import 'package:nordvpn/data/providers/popups_provider.dart';
 import 'package:nordvpn/data/providers/toasts_provider.dart';
+import 'package:nordvpn/data/providers/vpn_settings_controller.dart';
 import 'package:nordvpn/data/repository/daemon_status_codes.dart';
 import 'package:nordvpn/data/repository/vpn_repository.dart';
 import 'package:nordvpn/logger.dart';
@@ -61,8 +62,25 @@ class VpnStatusController extends _$VpnStatusController
     );
   }
 
-  Future<void> reconnect(ConnectionParameters args) =>
+  Future<int> reconnect(ConnectionParameters args) =>
       _doAndShowPopup((vpn) => vpn.reconnect(args));
+
+  Future<int> reconnectWithNewProtocol(
+    ConnectionParameters args, {
+    required VpnProtocol protocol,
+  }) async {
+    final res = await ref
+        .read(vpnSettingsControllerProvider.notifier)
+        .setVpnProtocol(protocol);
+
+    if ((res != DaemonStatusCode.success) &&
+        (res != DaemonStatusCode.nothingToDo)) {
+      logger.e("failed to set the new protocol: $res");
+      return res;
+    }
+
+    return reconnect(args);
+  }
 
   Future<void> disconnect() => _doAndShowPopup((vpn) => vpn.disconnect());
 

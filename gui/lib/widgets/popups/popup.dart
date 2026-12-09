@@ -100,7 +100,7 @@ abstract class Popup extends ConsumerWidget {
       key: closeButtonKey,
       padding: EdgeInsetsGeometry.all(theme.xButtonAllPadding),
       tooltip: t.ui.close,
-      icon: Semantics(label: t.ui.close, child: DynamicThemeImage("close.svg")),
+      icon: Semantics(label: t.ui.close, child: DynamicThemeImage("close_32px.svg")),
       onPressed: () => Navigator.of(context).pop(),
     );
   }

@@ -34,7 +34,7 @@ final class PreferencesControllerProvider
 }
 
 String _$preferencesControllerHash() =>
-    r'e925f392484dcbd4f1d155b98a37f60955f5f5e8';
+    r'30769284d5a27abeac72a7cb60af77b23f2f05ab';
 
 abstract class _$PreferencesController extends $AsyncNotifier<UserPreferences> {
   FutureOr<UserPreferences> build();

@@ -32,7 +32,13 @@ linters:
       - linters:
           - staticcheck
         text: "ST1005:" # systematically, disable all the linter issues on errors strings capitalization, or ending with a punctuation mark
+      - linters:
+          - goconst
+        path: (_test\.go|test/mock/)
   settings:
+    govet:
+      disable:
+        - inline # reports analyzer limits, not code issues
     depguard:
       rules:
         no-std-log:

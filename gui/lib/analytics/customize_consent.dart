@@ -127,7 +127,7 @@ class _CustomizeConsentState extends State<CustomizeConsent> {
       ),
       buttons: [
         LoadingElevatedButton(
-          onPressed: () async => await _submit(),
+          onPressed: () async => _submit(),
           displayModeOnLoading: DisplayModeOnLoading.both,
           child: Text(t.ui.confirmPreferences),
         ),

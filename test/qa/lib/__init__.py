@@ -4,8 +4,10 @@ import os
 from collections.abc import Callable
 from enum import Enum
 from functools import wraps
+from lib.shell import sh_no_tty
 
 import sh
+
 
 IS_NIGHTLY = (os.getenv("CI_PIPELINE_SCHEDULE_DESCRIPTION") or "").strip().lower() == "nightly"
 FILE_HASH_UTILITY = "sha256sum"
@@ -54,12 +56,6 @@ NORDWHISPER_VPN_PROTOCOL = [
     "nordwhisper",
 ]
 
-# Used for test parametrization, when the same test has to be run for different real time protection settings.
-REAL_TIME_PROTECTION = [
-    "on",
-    "off",
-]
-
 # Used for test parametrization, when the same test has to be run for different server groups.
 ADDITIONAL_GROUPS = [
     "Double_VPN",
@@ -106,20 +102,30 @@ CITIES = [
     "New_York",
 ]
 
-EXPECTED_CONSENT_MESSAGE = """
-We value your privacy.
+CONSENT_MESSAGE_BODY = """
+NordVPN can collect limited app performance data, such as app stability and feature usage information. This helps us find issues faster and improve the Linux app.
 
-That's why we want to be transparent about what data you agree to give us. We only collect the bare minimum of information required to offer a smooth and stable VPN experience.
+This does not include your browsing activity. Your VPN traffic remains private regardless of your choice.
 
-By pressing "y" (yes), you allow us to collect and use limited app performance data. This helps us keep our features relevant to your needs and fix issues faster, as explained in our Privacy Policy.
-https://my.nordaccount.com/legal/privacy-policy/?utm_medium=app&utm_source=nordvpn-linux-cli&utm_campaign=settings_account-privacy_policy&nm=app&ns=nordvpn-linux-cli&nc=settings-privacy_policy
+Privacy Policy: https://my.nordaccount.com/legal/privacy-policy/?utm_medium=app&utm_source=nordvpn-linux-cli&utm_campaign=settings_account-privacy_policy&nm=app&ns=nordvpn-linux-cli&nc=settings-privacy_policy
 
-Press "n" (no) to send only the essential data our app needs to work.
-
-Your browsing activities remain private, regardless of your choice.
+Allow limited app performance data collection?
+  y - Yes, share limited app performance data
+  n - No, send only the essential data, required for the app to work
 """
-WE_VALUE_YOUR_PRIVACY_MSG = "We value your privacy"
-USER_CONSENT_PROMPT = r"Do you allow us to collect and use limited app performance data\? \(y/n\)"
+EXPECTED_LOGIN_CONSENT_MESSAGE = "Before you log in, choose whether to help improve NordVPN.\n" + CONSENT_MESSAGE_BODY
+EXPECTED_SET_ANALYTICS_CONSENT_MESSAGE = "Choose whether to help improve NordVPN.\n" + CONSENT_MESSAGE_BODY
+BEFORE_YOU_LOG_IN_MSG = "Before you log in"
+HELP_IMPROVE_NORDVPN_MSG = "help improve NordVPN"
+USER_CONSENT_PROMPT = r"Your choice: \[y/n\]"
+
+
+class CliToggle(str, Enum):
+    ON = "on"
+    OFF = "off"
+
+    def __str__(self):
+        return self.value
 
 
 class UserConsentMode(str, Enum):
@@ -234,7 +240,7 @@ def set_vpn_protocol(vpn_protocol):
     """
     if vpn_protocol:
         try:
-            print(sh.nordvpn.set.protocol(vpn_protocol))
+            print(sh_no_tty.nordvpn.set.protocol(vpn_protocol))
         except sh.ErrorReturnCode_1 as ex:
             print("WARNING:", ex)
 
@@ -244,49 +250,49 @@ def set_vpn_protocol(vpn_protocol):
 # Tests do not break on reordering when using this.
 def set_real_time_protection(dns):
     try:
-        print(sh.nordvpn.set.protection(dns))
+        print(sh_no_tty.nordvpn.set.protection(dns))
     except sh.ErrorReturnCode_1 as ex:
         print("WARNING:", ex)
 
 
 def set_dns(dns):
     try:
-        print(sh.nordvpn.set.dns(dns))
+        print(sh_no_tty.nordvpn.set.dns(dns))
     except sh.ErrorReturnCode_1 as ex:
         print("WARNING:", ex)
 
 
 def set_firewall(firewall):
     try:
-        print(sh.nordvpn.set.firewall(firewall))
+        print(sh_no_tty.nordvpn.set.firewall(firewall))
     except sh.ErrorReturnCode_1 as ex:
         print("WARNING:", ex)
 
 
 def set_routing(routing):
     try:
-        print(sh.nordvpn.set.routing(routing))
+        print(sh_no_tty.nordvpn.set.routing(routing))
     except sh.ErrorReturnCode_1 as ex:
         print("WARNING:", ex)
 
 
 def set_killswitch(killswitch):
     try:
-        print(sh.nordvpn.set.killswitch(killswitch))
+        print(sh_no_tty.nordvpn.set.killswitch(killswitch))
     except sh.ErrorReturnCode_1 as ex:
         print("WARNING:", ex)
 
 
 def set_notify(dns):
     try:
-        print(sh.nordvpn.set.notify(dns))
+        print(sh_no_tty.nordvpn.set.notify(dns))
     except sh.ErrorReturnCode_1 as ex:
         print("WARNING:", ex)
 
 
 def flush_allowlist():
     try:
-        print(sh.nordvpn.allowlist.remove.all())
+        print(sh_no_tty.nordvpn.allowlist.remove.all())
     except sh.ErrorReturnCode_1 as ex:
         print("WARNING:", ex)
 
@@ -303,7 +309,7 @@ def is_connect_successful(output: str, name: str = "", hostname: str = ""):
 
     # TODO: Under snap, above regex does not work but it is not clear why,
     # so, need to simplify condition. Need to find out why regex is not working.
-    if "snap" in sh.which("nordvpn"):
+    if "snap" in sh_no_tty.which("nordvpn"):
         return (
             "Connecting to" in output
             and "You are connected to" in output
@@ -392,3 +398,71 @@ def retry_on_exc(attempts=3, delay=2, raise_exc=True):
             return None  # explicit return to satisfy RET503
         return wrapper
     return decorator
+
+
+def verify_connection_target(group: str):
+    """
+    Verify that the connection status matches the specified target group.
+
+    Args:
+        group: Target group (country, city, server group, etc.)
+
+    Returns:
+        tuple: (success: bool, message: str)
+    """
+    from lib import daemon
+    status_info = daemon.get_status_data()
+
+    # Quick connect countries
+    if group == "":
+        result = status_info["country"] in QUICK_CONNECT_COUNTRIES
+        if result:
+            return True, f"Country '{status_info['country']}' is in quick connect countries"
+        return False, f"Country '{status_info.get('country')}' not in {QUICK_CONNECT_COUNTRIES}"
+
+    # Standard VPN servers
+    if group == "Standard_VPN_Servers":
+        result = 'group' not in status_info
+        if result:
+            return True, "Connected to standard VPN server (no group field)"
+        return False, f"Expected no 'group' field, but found: {status_info.get('group')}"
+
+    # Country code check
+    if group in COUNTRY_CODES:
+        country_code_index = COUNTRY_CODES.index(group)
+        expected = COUNTRIES[country_code_index].replace("_", " ")
+        if expected in status_info["country"]:
+            return True, f"Country code '{group}' matches: '{expected}' in '{status_info['country']}'"
+        return False, f"Expected '{expected}' in country, got '{status_info.get('country')}'"
+
+    # Country name check
+    if group in COUNTRIES:
+        expected = group.replace("_", " ")
+        if expected in status_info["country"]:
+            return True, f"Country '{expected}' found in '{status_info['country']}'"
+        return False, f"Expected '{expected}' in country, got '{status_info.get('country')}'"
+
+    # City check
+    if group in CITIES:
+        expected = group.replace("_", " ")
+        if expected in status_info["city"]:
+            return True, f"City '{expected}' found in '{status_info['city']}'"
+        return False, f"Expected '{expected}' in city, got '{status_info.get('city')}'"
+
+    # Group check
+    if group in ALL_GROUPS:
+        expected = group.replace("_", " ")
+        if expected in status_info["group"]:
+            return True, f"Group '{expected}' found in '{status_info['group']}'"
+        return False, f"Expected '{expected}' in group, got '{status_info.get('group')}'"
+
+    # Hostname check (fallback)
+    if group in status_info["hostname"]:
+        return True, f"'{group}' found in hostname '{status_info['hostname']}'"
+    return False, f"Expected '{group}' in hostname, got '{status_info.get('hostname')}'"
+
+# set defaults and set pq to off
+def set_defaults_wrapped(args=""):
+    output = sh_no_tty.nordvpn.set.defaults(args)
+    sh_no_tty.nordvpn.set.pq(CliToggle.OFF)
+    return output

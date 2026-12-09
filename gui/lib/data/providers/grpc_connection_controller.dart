@@ -44,7 +44,7 @@ class GrpcConnectionController extends _$GrpcConnectionController {
       await _pingDaemon();
     });
 
-    _pingDaemon();
+    unawaited(_pingDaemon());
     ref.onDispose(_dispose);
 
     return true;
@@ -105,11 +105,11 @@ class GrpcConnectionController extends _$GrpcConnectionController {
     state = newState;
   }
 
-  void _dispose() {
+  Future<void> _dispose() async {
     _disposed = true;
     _pingTimer.cancel();
-    _connectionStateSubscription.cancel();
-    _errorInterceptorSubscription.cancel();
+    await _connectionStateSubscription.cancel();
+    await _errorInterceptorSubscription.cancel();
   }
 
   Future<void> _pingDaemon() async {

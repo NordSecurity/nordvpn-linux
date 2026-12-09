@@ -6,10 +6,14 @@ EXPOSE 22
 
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
-        openssh-server sudo iptables iputils-ping \
+        openssh-server sudo iptables iputils-ping iputils-arping \
         iproute2 procps ca-certificates libxml2 libidn2-0 zlib1g \
         # systemd-resolved provides resolvectl
-        systemd systemd-resolved && \
+        systemd systemd-resolved \
+        # preinstall dependencies of nordvpn
+        libnl-genl-3-200 xsltproc libsqlite3-0 \
+        # install python for tests
+        python3 wget && \
     echo "root:root" | chpasswd && \
     echo PermitRootLogin yes >> /etc/ssh/sshd_config && \
     mkdir /run/sshd

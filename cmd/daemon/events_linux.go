@@ -8,6 +8,7 @@ import (
 
 	"github.com/NordSecurity/nordvpn-linux/config"
 	"github.com/NordSecurity/nordvpn-linux/core"
+	"github.com/NordSecurity/nordvpn-linux/daemon"
 	"github.com/NordSecurity/nordvpn-linux/daemon/telemetry"
 	"github.com/NordSecurity/nordvpn-linux/events"
 	"github.com/NordSecurity/nordvpn-linux/sysinfo"
@@ -64,6 +65,7 @@ func newAnalytics(
 	buildTarget config.BuildTarget,
 	hostInfo sysinfo.HostInfo,
 	id string,
+	dm *daemon.DataManager,
 ) *dummyAnalytics {
 	return &dummyAnalytics{}
 }

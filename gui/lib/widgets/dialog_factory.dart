@@ -44,7 +44,7 @@ final class DialogFactory {
                     tooltip: t.ui.close,
                     icon: Semantics(
                       label: t.ui.close,
-                      child: DynamicThemeImage("close.svg"),
+                      child: DynamicThemeImage("close_32px.svg"),
                     ),
                     onPressed: () {
                       Navigator.of(context).pop();

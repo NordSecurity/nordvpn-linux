@@ -33,7 +33,7 @@ func (c *cmd) Login(ctx *cli.Context) error {
 
 	if resp.Status == pb.LoginStatus_CONSENT_MISSING {
 		// ask user for consent
-		if err := c.setAnalyticsFlow(); err != nil {
+		if err := c.triggerSetAnalyticsFlow(MsgConsentAgreementLoginTitle); err != nil {
 			return formatError(err)
 		}
 	}
@@ -86,7 +86,7 @@ func (c *cmd) login(requestType pb.LoginType) error {
 	case pb.LoginStatus_ALREADY_LOGGED_IN:
 		return formatError(internal.ErrAlreadyLoggedIn)
 	case pb.LoginStatus_CONSENT_MISSING:
-		if err := c.setAnalyticsFlow(); err != nil {
+		if err := c.triggerSetAnalyticsFlow(MsgConsentAgreementLoginTitle); err != nil {
 			return formatError(err)
 		}
 		// restart login flow after consent was completed

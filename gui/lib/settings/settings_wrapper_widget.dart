@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:nordvpn/settings/navigation.dart';
 import 'package:nordvpn/theme/app_theme.dart';
+import 'package:nordvpn/theme/aurora_design.dart';
 import 'package:nordvpn/theme/settings_theme.dart';
 import 'package:nordvpn/widgets/advanced_list_tile.dart';
 import 'package:nordvpn/widgets/dynamic_theme_image.dart';
@@ -35,6 +36,11 @@ final class SettingsWrapperWidget extends StatelessWidget {
     return RoundContainer(
       shadow: settingsTheme.cardShadow,
       padding: EdgeInsets.zero,
+      margin: EdgeInsets.only(
+        top: AppSpacing.spacing3,
+        right: appTheme.bigMargin,
+        bottom: appTheme.margin,
+      ),
       child: Column(
         children: [
           Padding(
@@ -42,15 +48,15 @@ final class SettingsWrapperWidget extends StatelessWidget {
             child: Column(
               children: [
                 NavBreadcrumbs(),
-                if (breadcrumbsSubtitle != null) breadcrumbsSubtitle!,
+                ?breadcrumbsSubtitle,
               ],
             ),
           ),
-          if (stickyHeader != null) stickyHeader!,
+          ?stickyHeader,
           if (stickyHeader != null) _divider(),
           Expanded(child: FocusTraversalGroup(child: _pageContents(context))),
           if (stickyFooter != null) _divider(),
-          if (stickyFooter != null) stickyFooter!,
+          ?stickyFooter,
         ],
       ),
     );
@@ -149,17 +155,22 @@ final class SingleChildSettingsWrapperWidget extends StatelessWidget {
 
     return RoundContainer(
       padding: EdgeInsets.zero,
+      margin: EdgeInsets.only(
+        top: AppSpacing.spacing3,
+        right: appTheme.bigMargin,
+        bottom: appTheme.margin,
+      ),
       child: Column(
         children: [
           Padding(
             padding: EdgeInsets.all(appTheme.outerPadding),
             child: NavBreadcrumbs(),
           ),
-          if (stickyHeader != null) stickyHeader!,
+          ?stickyHeader,
           if (showDivider && stickyHeader != null) _divider(),
           Expanded(child: FocusTraversalGroup(child: child)),
           if (showDivider && stickyFooter != null) _divider(),
-          if (stickyFooter != null) stickyFooter!,
+          ?stickyFooter,
         ],
       ),
     );

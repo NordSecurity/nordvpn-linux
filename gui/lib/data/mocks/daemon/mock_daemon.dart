@@ -136,7 +136,7 @@ final class MockDaemon extends DaemonServiceBase {
     ServiceCall call,
     grpc.LoginOAuth2Request request,
   ) async {
-    return await account.login();
+    return account.login();
   }
 
   @override
@@ -182,11 +182,14 @@ final class MockDaemon extends DaemonServiceBase {
   }
 
   @override
-  Future<Payload> setAnalytics(ServiceCall call, SetGenericRequest request) {
+  Future<Payload> setAnalytics(
+    ServiceCall call,
+    SetGenericRequest request,
+  ) async {
     final consentValue = request.enabled
         ? ConsentMode.GRANTED
         : ConsentMode.DENIED;
-    return appSettings.setSettings(analyticsConsent: consentValue);
+    return appSettings.updateSettings(analyticsConsent: consentValue);
   }
 
   @override
@@ -229,20 +232,23 @@ final class MockDaemon extends DaemonServiceBase {
     if (!request.enabled && settings.killSwitch) {
       return Payload(type: Int64(DaemonStatusCode.dependencyError));
     }
-    return appSettings.setSettings(firewall: request.enabled);
+    return appSettings.updateSettings(firewall: request.enabled);
   }
 
   @override
-  Future<Payload> setFirewallMark(ServiceCall call, SetUint32Request request) {
-    return appSettings.setSettings(fwmark: request.value);
+  Future<Payload> setFirewallMark(
+    ServiceCall call,
+    SetUint32Request request,
+  ) async {
+    return appSettings.updateSettings(fwmark: request.value);
   }
 
   @override
   Future<Payload> setKillSwitch(
     ServiceCall call,
     SetKillSwitchRequest request,
-  ) {
-    return appSettings.setSettings(killSwitch: request.killSwitch);
+  ) async {
+    return appSettings.updateSettings(killSwitch: request.killSwitch);
   }
 
   @override
@@ -254,13 +260,16 @@ final class MockDaemon extends DaemonServiceBase {
   }
 
   @override
-  Future<Payload> setNotify(ServiceCall call, SetNotifyRequest request) {
-    return appSettings.setSettings(notify: request.notify);
+  Future<Payload> setNotify(ServiceCall call, SetNotifyRequest request) async {
+    return appSettings.updateSettings(notify: request.notify);
   }
 
   @override
-  Future<Payload> setPostQuantum(ServiceCall call, SetGenericRequest request) {
-    return appSettings.setSettings(postquantumVpn: request.enabled);
+  Future<Payload> setPostQuantum(
+    ServiceCall call,
+    SetGenericRequest request,
+  ) async {
+    return appSettings.updateSettings(postquantumVpn: request.enabled);
   }
 
   @override
@@ -272,8 +281,11 @@ final class MockDaemon extends DaemonServiceBase {
   }
 
   @override
-  Future<Payload> setRouting(ServiceCall call, SetGenericRequest request) {
-    return appSettings.setSettings(routing: request.enabled);
+  Future<Payload> setRouting(
+    ServiceCall call,
+    SetGenericRequest request,
+  ) async {
+    return appSettings.updateSettings(routing: request.enabled);
   }
 
   @override
@@ -285,8 +297,8 @@ final class MockDaemon extends DaemonServiceBase {
   }
 
   @override
-  Future<Payload> setTray(ServiceCall call, SetTrayRequest request) {
-    return appSettings.setSettings(tray: request.tray);
+  Future<Payload> setTray(ServiceCall call, SetTrayRequest request) async {
+    return appSettings.updateSettings(tray: request.tray);
   }
 
   @override
@@ -328,8 +340,8 @@ final class MockDaemon extends DaemonServiceBase {
   }
 
   @override
-  Future<Payload> unsetAllAllowlist(ServiceCall call, Empty request) {
-    return appSettings.setSettings(allowList: Allowlist());
+  Future<Payload> unsetAllAllowlist(ServiceCall call, Empty request) async {
+    return appSettings.updateSettings(allowList: Allowlist());
   }
 
   @override

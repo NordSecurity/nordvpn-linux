@@ -2,6 +2,8 @@ package nordlynx
 
 import (
 	"context"
+	"encoding/base64"
+	"errors"
 	"fmt"
 	"net"
 	"net/netip"
@@ -15,6 +17,13 @@ import (
 	"github.com/NordSecurity/nordvpn-linux/log"
 	"github.com/NordSecurity/nordvpn-linux/tunnel"
 )
+
+const (
+	keySize        = 32
+	encodedKeySize = 44
+)
+
+var errInvalidKey = errors.New("invalid wireguard key")
 
 type KernelSpace struct {
 	state           vpn.State
@@ -43,6 +52,13 @@ func (k *KernelSpace) Start(
 	defer k.Unlock()
 	if k.active {
 		return vpn.ErrVPNAIsAlreadyStarted
+	}
+
+	if err := validateKey(creds.NordLynxPrivateKey); err != nil {
+		return fmt.Errorf("validating nordlynx private key: %w", err)
+	}
+	if err := validateKey(serverData.NordLynxPublicKey); err != nil {
+		return fmt.Errorf("validating nordlynx public key: %w", err)
 	}
 
 	conf := wgQuickConfig(
@@ -189,6 +205,17 @@ func pushConfig(iface net.Interface, wgconf string) error {
 		return fmt.Errorf("setting wireguard config: %s: %w", string(out), err)
 	}
 
+	return nil
+}
+
+func validateKey(key string) error {
+	if len(key) != encodedKeySize {
+		return errInvalidKey
+	}
+	raw, err := base64.StdEncoding.Strict().DecodeString(key)
+	if err != nil || len(raw) != keySize {
+		return errInvalidKey
+	}
 	return nil
 }
 

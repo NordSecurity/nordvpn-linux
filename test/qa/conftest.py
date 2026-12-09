@@ -7,7 +7,6 @@ import subprocess
 import signal
 import threading
 import time
-import sh
 
 import dns.resolver
 import pytest
@@ -15,12 +14,13 @@ import pytest
 import sys
 import os
 
-from lib import logging, network, daemon, login, info, firewall, IS_NIGHTLY
+from lib import logging, network, daemon, login, info, firewall, CliToggle, IS_NIGHTLY
 
 from lib.remote_config_manager import RemoteConfigManager, LOCAL_CACHE_DIR, REMOTE_DIR
 from lib.logging import FILE
 from lib.log_reader import LogReader
 from lib.daemon import enable_rc_local_config_usage
+from lib.shell import sh_no_tty
 from constants import (
     DEB,
     NORDVPND_SERVICE_NAME,
@@ -97,7 +97,7 @@ def _set_custom_config_for_rc(daemon_log_reader, string_to_be_added: str) -> int
         sed_command = rf"1a export {string_to_be_added}"
         target_file = NORDVPND_CONFIG_FILE.get(DEB)
 
-    sh.sudo.sed("-i", sed_command, target_file)
+    sh_no_tty.sudo.sed("-i", sed_command, target_file)
 
     time_mark = daemon_log_reader.get_cursor()
 
@@ -112,7 +112,7 @@ print = _print_with_timestamp  # noqa: A001
 
 @pytest.fixture(scope="function", autouse=True)
 def setup_check_internet_connection():
-    if not network.is_internet_reachable(retry=1) or not network.is_internet_reachable_outside_vpn(retry=1):
+    if not network.is_internet_reachable(retry=1) or not network.is_internet_reachable_outside_vpn_fwmark(retry=1):
         print("setup_check_internet_connection: no internet available before running the tests")
 
 
@@ -164,7 +164,7 @@ def _check_connection_to_ip_outside_vpn(ip_address, stop_event):
     print("Start _check_connection_to_ip_outside_vpn")
     while not stop_event.is_set():
         try:
-            network.is_internet_reachable_outside_vpn(ip_address=ip_address, retry=1)
+            network.is_internet_reachable_outside_vpn_fwmark(ip_address=ip_address, retry=1)
         except Exception as e:  # noqa: BLE001
             print(f"~~~_check_connection_to_ip_outside_vpn: {ip_address} FAILURE: {e}.")
         stop_event.wait(_CHECK_FREQUENCY)
@@ -213,8 +213,8 @@ def _capture_traffic(stop_event):
 def _restart_daemon_after_changing_config():
     """Method to restart daemon after changing config according to system"""
     if daemon.is_under_snap():
-        sh.sudo.systemctl("daemon-reload")
-        sh.sudo(SNAP, "restart", NORDVPND_SERVICE_NAME.get(SNAP))
+        sh_no_tty.sudo.systemctl("daemon-reload")
+        sh_no_tty.sudo(SNAP, "restart", NORDVPND_SERVICE_NAME.get(SNAP))
     else:
         daemon.restart()
 
@@ -234,11 +234,12 @@ def collect_logs():
 def nordvpnd_scope_function(collect_logs):  # noqa: ARG001
     """Manage the NordVPN daemon start/stop and login/logout states in a function scope."""
     daemon.start()
+    sh_no_tty.nordvpn.set.pq(CliToggle.OFF)
     login.login_as("default")
 
     yield
 
-    sh.nordvpn.set.defaults("--logout", "--off-killswitch")
+    sh_no_tty.nordvpn.set.defaults("--logout", "--off-killswitch")
     daemon.stop()
 
 
@@ -246,11 +247,12 @@ def nordvpnd_scope_function(collect_logs):  # noqa: ARG001
 def nordvpnd_scope_module():
     """Manage the NordVPN daemon start/stop and login/logout states in a module scope."""
     daemon.start()
+    sh_no_tty.nordvpn.set.pq(CliToggle.OFF)
     login.login_as("default")
 
     yield
 
-    sh.nordvpn.set.defaults("--logout", "--off-killswitch")
+    sh_no_tty.nordvpn.set.defaults("--logout", "--off-killswitch")
     daemon.stop()
 
 
@@ -272,14 +274,14 @@ def add_and_delete_random_route():
 @pytest.fixture
 def disable_dns_and_real_time_protection():
     """Disable DNS and real time protection settings."""
-    lib.set_dns("off")
-    lib.set_real_time_protection("off")
+    lib.set_dns(CliToggle.OFF)
+    lib.set_real_time_protection(CliToggle.OFF)
 
 
 @pytest.fixture
 def disable_notifications():
     """Disable notifications."""
-    lib.set_notify("off")
+    lib.set_notify(CliToggle.OFF)
 
 
 @pytest.fixture
@@ -397,7 +399,7 @@ def backup_restore_rc_config_files(nordvpnd_scope_function):  # noqa: ARG001
     os.makedirs(TMP_DAEMON_PATH_BACKUP, exist_ok=True)
 
     print("Copy original remote monitoring config files as back up")
-    sh.sudo.cp("-r", LOCAL_CACHE_DIR, TMP_DAEMON_PATH_BACKUP)
+    sh_no_tty.sudo.cp("-r", LOCAL_CACHE_DIR, TMP_DAEMON_PATH_BACKUP)
     yield
     print("Restore original remote monitoring config files")
-    sh.sudo.cp("-r", TMP_DAEMON_PATH_BACKUP, LOCAL_CACHE_DIR)
+    sh_no_tty.sudo.cp("-r", TMP_DAEMON_PATH_BACKUP, LOCAL_CACHE_DIR)

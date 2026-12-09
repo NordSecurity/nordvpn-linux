@@ -50,7 +50,8 @@ func newServerSearch(
 	serverGroup := searchGroup(requestedGroup, proto)
 	log.ServerSel.Debug("resolved server group", requestedGroup, "search group", serverGroup)
 
-	//exhaustive:ignore - only groups not served by the server search are relevant
+	// only groups not served by the server search are relevant
+	//exhaustive:ignore
 	switch serverGroup {
 	case config.ServerGroup_DEDICATED_IP:
 		// DIP servers are selected from the user subscription services

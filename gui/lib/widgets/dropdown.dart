@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:nordvpn/theme/app_theme.dart';
 import 'package:nordvpn/theme/dropdown_theme.dart';
 import 'package:nordvpn/widgets/dynamic_theme_image.dart';
 
@@ -56,13 +55,13 @@ class _DropdownState<T> extends State<Dropdown<T>> {
   @override
   Widget build(BuildContext context) {
     final dropdownTheme = context.dropdownTheme;
-    final appTheme = context.appTheme;
 
     return LayoutBuilder(
       builder: (context, constraints) => MenuAnchor(
         controller: _menuController,
         childFocusNode: _focusNode,
         crossAxisUnconstrained: false,
+        alignmentOffset: Offset(0, dropdownTheme.menuOffset),
         onOpen: () => setState(() {}),
         onClose: () => setState(() {}),
         style: dropdownTheme.menuStyle.copyWith(
@@ -70,13 +69,13 @@ class _DropdownState<T> extends State<Dropdown<T>> {
             Size(constraints.hasBoundedWidth ? constraints.maxWidth : 0, 0),
           ),
         ),
-        menuChildren: _buildMenuItems(dropdownTheme, appTheme),
-        child: _buildTrigger(dropdownTheme, appTheme),
+        menuChildren: _buildMenuItems(dropdownTheme),
+        child: _buildTrigger(dropdownTheme),
       ),
     );
   }
 
-  List<Widget> _buildMenuItems(DropdownTheme dropdownTheme, AppTheme appTheme) {
+  List<Widget> _buildMenuItems(DropdownTheme dropdownTheme) {
     return widget.items.map((e) {
       return MenuItemButton(
         autofocus: e.value == _value,
@@ -85,20 +84,22 @@ class _DropdownState<T> extends State<Dropdown<T>> {
         child: Text(
           e.label,
           semanticsLabel: _semanticsLabel(e),
-          style: appTheme.body,
+          style: dropdownTheme.textStyle,
           maxLines: 1,
         ),
       );
     }).toList();
   }
 
-  Widget _buildTrigger(DropdownTheme dropdownTheme, AppTheme appTheme) {
-    final borderRadius = BorderRadius.circular(dropdownTheme.borderRadius);
+  Widget _buildTrigger(DropdownTheme dropdownTheme) {
+    final borderRadius = dropdownTheme.borderRadius;
     final selected = widget.items.where((e) => e.value == _value).firstOrNull;
 
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: dropdownTheme.color,
+        color: widget.enabled
+            ? dropdownTheme.color
+            : dropdownTheme.disabledColor,
         border: Border.all(
           color: _borderColor(dropdownTheme),
           width: dropdownTheme.borderWidth,
@@ -116,25 +117,32 @@ class _DropdownState<T> extends State<Dropdown<T>> {
           focusColor: dropdownTheme.focusBorderColor,
           borderRadius: borderRadius,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              minHeight: kMinInteractiveDimension,
-            ),
+            constraints: BoxConstraints(minHeight: dropdownTheme.height),
             child: Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: dropdownTheme.horizontalPadding,
-              ),
+              padding: dropdownTheme.padding,
               child: Row(
+                spacing: dropdownTheme.spacing,
                 children: [
                   Expanded(
                     child: ExcludeSemantics(
                       child: Text(
                         selected?.label ?? "",
-                        style: appTheme.body,
+                        style: widget.enabled
+                            ? dropdownTheme.textStyle
+                            : dropdownTheme.disabledTextStyle,
                         maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
                   ),
-                  DynamicThemeImage("dropdown_icon.svg"),
+                  SizedBox.square(
+                    dimension: dropdownTheme.iconSize,
+                    child: DynamicThemeImage(
+                      _menuController.isOpen
+                          ? "arrow_up.svg"
+                          : "arrow_down.svg",
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -152,8 +160,11 @@ class _DropdownState<T> extends State<Dropdown<T>> {
   }
 
   Color _borderColor(DropdownTheme dropdownTheme) {
+    if (!widget.enabled) return dropdownTheme.disabledBorderColor;
     if (widget.showError) return dropdownTheme.errorBorderColor;
-    if (_isFocused) return dropdownTheme.focusBorderColor;
+    if (_isFocused || _menuController.isOpen) {
+      return dropdownTheme.focusBorderColor;
+    }
     return dropdownTheme.borderColor;
   }
 
