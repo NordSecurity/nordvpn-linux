@@ -302,6 +302,8 @@ func testNewRepoAPI() *RepoAPI {
 		"",
 		"",
 		"",
+		"",
+		"",
 		http.DefaultClient,
 	)
 }

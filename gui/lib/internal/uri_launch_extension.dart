@@ -8,7 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 extension Launch on Uri {
   Future<bool> launch() async {
     if (await canLaunchUrl(this)) {
-      return await launchUrl(this);
+      return launchUrl(this);
     } else {
       logger.e('Could not launch $this');
     }
@@ -26,7 +26,7 @@ class LaunchableUri {
   LaunchableUri.parse(String url) : uri = Uri.parse(url);
 
   Future<bool> launch() async {
-    return await uri.launch();
+    return uri.launch();
   }
 }
 
@@ -42,6 +42,6 @@ final class UriWithToken extends LaunchableUri {
     final finalUri = await provider
         .read(tokenInfoProvider.notifier)
         .addTokenInfo(uri);
-    return await finalUri.launch();
+    return finalUri.launch();
   }
 }

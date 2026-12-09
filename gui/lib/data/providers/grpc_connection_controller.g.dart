@@ -34,7 +34,7 @@ final class GrpcConnectionControllerProvider
 }
 
 String _$grpcConnectionControllerHash() =>
-    r'0ace884bdb389eafb4f056f67bdd76c9dca13ce6';
+    r'b7b3891f96800dac61cf347e55a09d70ac492c66';
 
 abstract class _$GrpcConnectionController extends $AsyncNotifier<bool> {
   FutureOr<bool> build();

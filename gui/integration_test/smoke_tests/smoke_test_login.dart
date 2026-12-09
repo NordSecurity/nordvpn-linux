@@ -14,8 +14,8 @@ import '../../test/utils/test_helpers.dart';
 void main() {
   WidgetController.hitTestWarningShouldBeFatal = true;
 
-  setUp(() async => await initServiceLocator());
-  tearDown(() async => await sl.reset(dispose: true));
+  setUp(() async => initServiceLocator());
+  tearDown(() async => sl.reset(dispose: true));
 
   // Call your existing test function
   runLoginSmokeTests();

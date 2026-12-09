@@ -200,7 +200,7 @@ final class _ToastState extends State<Toast> {
               child: SizedBox(
                 height: 20,
                 width: 20,
-                child: DynamicThemeImage("toast_close_icon.svg"),
+                child: DynamicThemeImage("close_16px.svg"),
               ),
             ),
           ),

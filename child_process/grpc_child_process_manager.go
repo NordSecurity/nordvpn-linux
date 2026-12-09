@@ -54,8 +54,7 @@ func (g *GRPCChildProcessManager) StartProcess() (StartupErrorCode, error) {
 		if err == nil {
 			return 0, fmt.Errorf("process finished unexpectedly")
 		}
-		var exiterr *exec.ExitError
-		if errors.As(err, &exiterr) {
+		if exiterr, ok := errors.AsType[*exec.ExitError](err); ok {
 			exitCode := StartupErrorCode(exiterr.ExitCode())
 			log.Error("failed to start:", err)
 			return exitCode, nil

@@ -3,10 +3,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nordvpn/data/models/app_settings.dart';
 import 'package:nordvpn/data/models/vpn_protocol.dart';
+import 'package:nordvpn/data/providers/popups_provider.dart';
 import 'package:nordvpn/data/providers/vpn_settings_controller.dart';
 import 'package:nordvpn/data/providers/vpn_status_controller.dart';
 import 'package:nordvpn/i18n/strings.g.dart';
 import 'package:nordvpn/internal/images_manager.dart';
+import 'package:nordvpn/internal/popup_codes.dart';
 import 'package:nordvpn/router/routes.dart';
 import 'package:nordvpn/service_locator.dart';
 import 'package:nordvpn/settings/autoconnect_settings.dart';
@@ -181,6 +183,7 @@ final class VpnConnectionSettings extends ConsumerWidget {
 
     return Column(
       mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         // Visual-only header; "VPN protocol" is folded into each radio's label.
         ExcludeSemantics(
@@ -195,6 +198,7 @@ final class VpnConnectionSettings extends ConsumerWidget {
             enabled: !isConnecting,
             disabledOpacity: appTheme.disabledOpacity,
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
                 for (final item in protocols)
@@ -275,6 +279,15 @@ final class VpnConnectionSettings extends ConsumerWidget {
       .trim();
 
   void _setProtocol(WidgetRef ref, VpnProtocol value) async {
+    final vpnStatus = ref.read(vpnStatusControllerProvider).value;
+    if (vpnStatus != null) {
+      if (vpnStatus.isConnected() || vpnStatus.isPaused()) {
+        ref
+            .read(popupsProvider.notifier)
+            .show(PopupCodes.reconnectToChangeProtocol, userData: value);
+        return;
+      }
+    }
     await ref
         .read(vpnSettingsControllerProvider.notifier)
         .setVpnProtocol(value);

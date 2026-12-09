@@ -3,7 +3,6 @@ import 'package:nordvpn/data/models/app_settings.dart';
 import 'package:nordvpn/data/models/connect_arguments.dart';
 import 'package:nordvpn/data/models/vpn_protocol.dart';
 import 'package:nordvpn/data/providers/app_state_provider.dart';
-import 'package:nordvpn/data/providers/pending_settings_provider.dart';
 import 'package:nordvpn/data/providers/popups_provider.dart';
 import 'package:nordvpn/data/providers/vpn_status_controller.dart';
 import 'package:nordvpn/data/repository/daemon_status_codes.dart';
@@ -30,7 +29,7 @@ const _popupIgnoreCodes = [
   DaemonStatusCode.allowListModified,
 ];
 
-@riverpod
+@Riverpod(keepAlive: true)
 class VpnSettingsController extends _$VpnSettingsController
     implements VpnSettingsObserver {
   @override
@@ -39,57 +38,11 @@ class VpnSettingsController extends _$VpnSettingsController
     return await _fetchSettings();
   }
 
-  /// Sets the VPN protocol.
-  /// If VPN is connected, stores the pending protocol and shows a popup.
-  /// The change will only be applied if user confirms in the popup.
-  /// Otherwise sets it immediately.
   Future<int> setVpnProtocol(VpnProtocol protocol) async {
-    // We need to check VPN status here because protocol change requires
-    // a different flow: store pending protocol and show confirmation popup.
-    final vpnStatus = ref.read(vpnStatusControllerProvider).value;
-    if (vpnStatus != null) {
-      if (vpnStatus.isConnected() || vpnStatus.isPaused()) {
-        // VPN is connected - store pending protocol and show popup
-        // The change will be applied only if user confirms
-        ref.read(pendingVPNProtocolProvider.notifier).set(protocol);
-        ref
-            .read(popupsProvider.notifier)
-            .show(PopupCodes.reconnectToChangeProtocol);
-        return DaemonStatusCode.success;
-      }
-    }
-
-    // VPN is not connected - apply the change directly
-    return await _setValue(
+    return _setValue(
       (repository) => repository.setVpnProtocol(protocol),
       userData: protocol.displayName(),
     );
-  }
-
-  /// Applies the pending protocol change.
-  /// Returns true if the protocol was applied successfully.
-  Future<bool> applyPendingVPNProtocol() async {
-    // Consume the pending protocol change
-    final pendingVPNProtocol = ref
-        .read(pendingVPNProtocolProvider.notifier)
-        .consume();
-    if (pendingVPNProtocol == null) {
-      logger.e('Cannot apply protocol change: no pending vpn protocol');
-      return false;
-    }
-
-    // Apply the protocol change
-    final status = await _setValue(
-      (repository) => repository.setVpnProtocol(pendingVPNProtocol),
-      userData: pendingVPNProtocol.displayName(),
-    );
-    if (status != DaemonStatusCode.success &&
-        status != DaemonStatusCode.nothingToDo) {
-      logger.e('Failed to apply protocol change: $status');
-      return false;
-    }
-
-    return true;
   }
 
   Future<int> resetToDefaults() async {
@@ -103,11 +56,11 @@ class VpnSettingsController extends _$VpnSettingsController
   }
 
   Future<int> setAnalytics(bool value) async {
-    return await _setValue((repository) => repository.setAnalytics(value));
+    return _setValue((repository) => repository.setAnalytics(value));
   }
 
   Future<int> setFirewall(bool value) async {
-    return await _setValue(
+    return _setValue(
       (repository) => repository.setFirewall(value),
       popupCodeOverrides: {
         DaemonStatusCode.dependencyError:
@@ -117,7 +70,7 @@ class VpnSettingsController extends _$VpnSettingsController
   }
 
   Future<int> setNotifications(bool value) async {
-    return await _setValue((repository) => repository.setNotifications(value));
+    return _setValue((repository) => repository.setNotifications(value));
   }
 
   Future<int> setFirewallMark(int value) async {
@@ -134,7 +87,7 @@ class VpnSettingsController extends _$VpnSettingsController
   }
 
   Future<int> setKillSwitch(bool value) async {
-    return await _setValue((repository) => repository.setKillSwitch(value));
+    return _setValue((repository) => repository.setKillSwitch(value));
   }
 
   void setAllowList(bool value) async {
@@ -151,7 +104,7 @@ class VpnSettingsController extends _$VpnSettingsController
     bool force = false,
   }) async {
     assert((port != null) || (subnet != null), " port or subnet must be valid");
-    return await _setValue(
+    return _setValue(
       (repository) => repository.addToAllowList(
         port: port,
         subnet: subnet?.value,
@@ -163,7 +116,7 @@ class VpnSettingsController extends _$VpnSettingsController
 
   Future<int> removeFromAllowList({PortInterval? port, Subnet? subnet}) async {
     assert((port != null) || (subnet != null), " port or subnet must be valid");
-    return await _setValue(
+    return _setValue(
       (repository) =>
           repository.removeFromAllowList(port: port, subnet: subnet?.value),
     );
@@ -178,9 +131,7 @@ class VpnSettingsController extends _$VpnSettingsController
   }
 
   Future<int> setRealTimeProtection(bool value) async {
-    return await _setValue(
-      (repository) => repository.setRealTimeProtection(value),
-    );
+    return _setValue((repository) => repository.setRealTimeProtection(value));
   }
 
   void setCustomDns(bool value) {
@@ -192,7 +143,7 @@ class VpnSettingsController extends _$VpnSettingsController
   }
 
   Future<int> setCustomDnsServers(List<String> dnsServers) async {
-    return await _setValue((repository) => repository.setDns(dnsServers));
+    return _setValue((repository) => repository.setDns(dnsServers));
   }
 
   Future<int> addCustomDns(String address) async {
@@ -205,7 +156,7 @@ class VpnSettingsController extends _$VpnSettingsController
     }
 
     dnsServers.add(address);
-    return await setCustomDnsServers(dnsServers);
+    return setCustomDnsServers(dnsServers);
   }
 
   Future<int> removeCustomDns(String address) async {
@@ -218,7 +169,7 @@ class VpnSettingsController extends _$VpnSettingsController
     }
 
     dnsServers.remove(address);
-    return await setCustomDnsServers(dnsServers);
+    return setCustomDnsServers(dnsServers);
   }
 
   Future<int> clearCustomDns() async {
@@ -234,17 +185,15 @@ class VpnSettingsController extends _$VpnSettingsController
   Future<int> setAutoConnect(bool value, ConnectArguments? args) async {
     assert(args?.server == null, "Cannot set a server to auto-connect");
 
-    return await _setValue(
-      (repository) => repository.setAutoConnect(value, args),
-    );
+    return _setValue((repository) => repository.setAutoConnect(value, args));
   }
 
   Future<int> setRouting(bool value) async {
-    return await _setValue((repository) => repository.setRouting(value));
+    return _setValue((repository) => repository.setRouting(value));
   }
 
   Future<int> setLanDiscovery(bool value) async {
-    return await _setValue((repository) => repository.setLocalNetwork(value));
+    return _setValue((repository) => repository.setLocalNetwork(value));
   }
 
   Future<int> setPostQuantum(bool value) async {
@@ -292,7 +241,7 @@ class VpnSettingsController extends _$VpnSettingsController
 
   Future<ApplicationSettings> _fetchSettings() async {
     final repository = ref.read(vpnSettingsProvider);
-    return await repository.fetchSettings();
+    return repository.fetchSettings();
   }
 
   /// Executes a repository callback and handles status codes and popups.

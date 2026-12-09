@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nordvpn/data/models/pause.dart';
@@ -92,9 +94,8 @@ final class _ConnectionCardButtonsState
               key: ConnectionCardButtons.disconnectButtonKey,
               focusNode: _buttonFocusNode,
               style: buttonTheme.cancelButtonStyle,
-              onPressed: () async => await ref
-                  .read(vpnStatusControllerProvider.notifier)
-                  .disconnect(),
+              onPressed: () async =>
+                  ref.read(vpnStatusControllerProvider.notifier).disconnect(),
               child: Semantics(
                 label: "${_buildSemanticsText()} ${t.ui.disconnect}",
                 button: true,
@@ -117,14 +118,14 @@ final class _ConnectionCardButtonsState
                 ...ConnectionCardButtons._pauseLengths.map(
                   (pause) => ContextMenuItem(
                     label: _pauseLabel(pause),
-                    onTap: () async => await _pauseConnection(pause),
+                    onTap: () async => _pauseConnection(pause),
                   ),
                 ),
                 ContextMenuItem(
                   key: ConnectionCardButtons.disconnectMenuItemKey,
                   label: t.ui.disconnect,
                   labelColor: context.appTheme.textErrorColor,
-                  onTap: () async => await ref
+                  onTap: () async => ref
                       .read(vpnStatusControllerProvider.notifier)
                       .disconnect(),
                 ),
@@ -149,7 +150,7 @@ final class _ConnectionCardButtonsState
           extraItems: [
             ContextMenuItem(
               label: t.ui.reconnect,
-              onTap: () async => await _reconnect(),
+              onTap: () async => _reconnect(),
             ),
           ],
         ),
@@ -217,7 +218,9 @@ final class _ConnectionCardButtonsState
   }
 
   Future<void> _pauseConnection(PauseLength pauseLength) async {
-    ref.read(vpnStatusControllerProvider.notifier).pauseConnection(pauseLength);
+    await ref
+        .read(vpnStatusControllerProvider.notifier)
+        .pauseConnection(pauseLength);
   }
 
   void _changeSettings(BuildContext context) {
@@ -226,7 +229,7 @@ final class _ConnectionCardButtonsState
   }
 
   void _getHelp() {
-    getHelpUrl.launch();
+    unawaited(getHelpUrl.launch());
     ref.read(uiEventRepositoryProvider).reportGetHelp();
   }
 

@@ -21,6 +21,8 @@ ldflags="-X 'main.Version=${VERSION}' \
 	-X 'main.Environment=${ENVIRONMENT}' \
 	-X 'main.Hash=${HASH}' \
 	-X 'main.Arch=${ARCH}' \
+	-X 'main.DebArch=${ARCHS_DEB[${ARCH}]}' \
+	-X 'main.RpmArch=${ARCHS_RPM[${ARCH}]}' \
 	-X 'main.RemotePath=${REMOTE_PATH:-rc}' \
 	-X 'main.Salt=${SALT:-f1nd1ngn3m0}'"
 

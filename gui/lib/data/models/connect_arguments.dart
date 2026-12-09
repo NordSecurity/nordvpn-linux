@@ -14,9 +14,9 @@ final class ConnectArguments {
   ConnectArguments({
     this.country,
     this.city,
-    ServerType? specialtyGroup,
+    this._specialtyGroup,
     this.server,
-  }) : _specialtyGroup = specialtyGroup;
+  });
 
   ServerType? get specialtyGroup {
     if (_specialtyGroup == null) {

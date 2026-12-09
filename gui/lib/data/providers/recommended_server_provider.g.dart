@@ -34,7 +34,7 @@ final class RecommendedServerProvider
   RecommendedServer create() => RecommendedServer();
 }
 
-String _$recommendedServerHash() => r'6ea92dfb0a20221b1a1ea2af2970275cd4cd0ebb';
+String _$recommendedServerHash() => r'02420d4b87c8280402ca424296e7354501613415';
 
 abstract class _$RecommendedServer
     extends $AsyncNotifier<RecommendedServerLocation> {

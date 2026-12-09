@@ -217,7 +217,7 @@ class _SecurityAndPrivacySettingsState
   }
 
   Future<void> _toggleLanDiscovery(bool value) async {
-    ref.read(vpnSettingsControllerProvider.notifier).setLanDiscovery(value);
+    await ref.read(vpnSettingsControllerProvider.notifier).setLanDiscovery(value);
   }
 
   Widget _buildCustomDns(BuildContext context, ApplicationSettings settings) {

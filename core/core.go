@@ -58,10 +58,6 @@ type CombinedAPI interface {
 
 // SubscriptionAPI is responsible for fetching the subscription data of the user
 type SubscriptionAPI interface {
-	// Orders returns a list of orders done by the user
-	Orders() ([]Order, error)
-	// Payments returns a list of payments done by the user
-	Payments() ([]PaymentResponse, error)
 	// Purchases returns the cached purchase information (orders, plans, payments, subscriptions) for the authenticated user
 	Purchases() (PurchasesResult, error)
 }

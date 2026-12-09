@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nordvpn/constants.dart';
 import 'package:nordvpn/data/models/user_preferences.dart';
 import 'package:nordvpn/service_locator.dart';

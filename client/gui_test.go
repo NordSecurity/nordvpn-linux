@@ -1,4 +1,4 @@
-package tray
+package client
 
 import (
 	"testing"
@@ -9,14 +9,14 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func TestIsGUIAvailableUnderSnap(t *testing.T) {
+func TestIsGUIInstalledUnderSnap(t *testing.T) {
 	category.Set(t, category.Unit)
 
 	t.Setenv("PATH", t.TempDir())
 
 	t.Setenv(snapconf.EnvSnapName, "")
-	assert.False(t, isGUIAvailable())
+	assert.False(t, IsGUIInstalled())
 
 	t.Setenv(snapconf.EnvSnapName, "nordvpn")
-	assert.True(t, isGUIAvailable())
+	assert.True(t, IsGUIInstalled())
 }

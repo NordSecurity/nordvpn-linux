@@ -11,6 +11,7 @@ import (
 	"github.com/NordSecurity/nordvpn-linux/daemon/vpn"
 	"github.com/NordSecurity/nordvpn-linux/events/subs"
 	"github.com/NordSecurity/nordvpn-linux/mapset"
+	"github.com/NordSecurity/nordvpn-linux/meshnet"
 	"github.com/NordSecurity/nordvpn-linux/test/category"
 	"github.com/NordSecurity/nordvpn-linux/test/mock"
 	firewallmock "github.com/NordSecurity/nordvpn-linux/test/mock/firewall"
@@ -84,31 +85,116 @@ func TestRefreshVPN_NotConnected(t *testing.T) {
 	assert.False(t, combined.isMeshnetSet)
 }
 
-func TestRefreshVPN_MeshnetFailure(t *testing.T) {
+func TestRefreshVPN_Fallback(t *testing.T) {
 	category.Set(t, category.Unit)
 
-	combined := GetTestCombined()
-	ctx := context.Background()
-	assert.NoError(t, combined.setMesh(mesh.MachineMap{}, netip.IPv4Unspecified(), ""))
-	assert.NoError(t, combined.start(
-		ctx,
-		vpn.Credentials{},
-		vpn.ServerData{},
-		config.Allowlist{},
-		config.DNS{},
-	))
+	shared := &mock.MeshnetAndVPN{}
+	closingShared := &tunnelClosingMesh{}
+	tests := []struct {
+		name string
+		vpn  vpn.VPN
+		mesh meshnet.Mesh
+		// injects the failures after connecting
+		fail      func(*Combined)
+		err       error
+		starts    int
+		connected bool
+		meshSet   bool
+		vpnSet    bool
+		ks        killSwitchState
+	}{
+		{
+			name: "only VPN is re-created when meshnet handled the network change",
+			vpn:  &mock.WorkingVPN{},
+			mesh: &workingMesh{},
+			fail: func(c *Combined) {
+				c.vpnet.(*mock.WorkingVPN).ErrNetworkChanges = mock.ErrOnPurpose
+				// re-creating meshnet would fail
+				c.mesh.(*workingMesh).enableErr = mock.ErrOnPurpose
+			},
+			err:       nil,
+			starts:    2,
+			connected: true,
+			meshSet:   true,
+			vpnSet:    true,
+			ks:        disabledByUser,
+		},
+		{
+			name: "shared tunnel is re-created",
+			vpn:  shared,
+			mesh: shared,
+			fail: func(*Combined) {
+				shared.ErrNetworkChanges = mock.ErrOnPurpose
+				// makes meshnet re-creation visible
+				shared.MeshEnableError = mock.ErrOnPurpose
+			},
+			err:       mock.ErrOnPurpose,
+			starts:    2,
+			connected: true,
+			meshSet:   false,
+			vpnSet:    true,
+			ks:        disabledByUser,
+		},
+		{
+			name: "meshnet clsoing the shared tunnel doesn't take the VPN down",
+			vpn:  closingShared,
+			mesh: closingShared,
+			fail: func(*Combined) {
+				closingShared.ErrNetworkChanges = mock.ErrOnPurpose
+				closingShared.enableErr = mock.ErrOnPurpose
+			},
+			err:       mock.ErrOnPurpose,
+			starts:    2,
+			connected: true,
+			meshSet:   false,
+			vpnSet:    true,
+			ks:        disabledByUser,
+		},
+	}
 
-	assert.True(t, combined.isConnectedToVPN())
-	assert.True(t, combined.isMeshnetSet)
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			ctx := context.Background()
+			combined := GetTestCombined()
+			combined.SetVPN(test.vpn)
+			if test.mesh != nil {
+				combined.mesh = test.mesh
+			}
+			assert.NoError(t, combined.start(
+				ctx,
+				vpn.Credentials{},
+				vpn.ServerData{},
+				config.Allowlist{},
+				config.DNS{"1.1.1.1"},
+			))
+			if test.mesh != nil {
+				assert.NoError(t, combined.setMesh(mesh.MachineMap{}, netip.IPv4Unspecified(), ""))
+			}
 
-	combined.mesh.(*workingMesh).enableErr = fmt.Errorf("test error")
-	combined.mesh.(*workingMesh).networkChangedErr = fmt.Errorf("test error")
+			test.fail(combined)
 
-	err := combined.refreshVPN(ctx)
-	assert.Error(t, err)
+			assert.ErrorIs(t, combined.refreshVPN(ctx), test.err)
+			assert.Equal(t, test.starts, vpnStarts(t, test.vpn))
+			assert.Equal(t, test.connected, combined.isConnectedToVPN())
+			assert.Equal(t, test.meshSet, combined.isMeshnetSet)
+			assert.Equal(t, test.vpnSet, combined.isVpnSet)
+			assert.Equal(t, test.ks, combined.KillSwitchState)
+		})
+	}
+}
 
-	assert.True(t, combined.isConnectedToVPN())
-	assert.False(t, combined.isMeshnetSet)
+func vpnStarts(t *testing.T, v vpn.VPN) int {
+	t.Helper()
+	switch v := v.(type) {
+	case *mock.WorkingVPN:
+		return v.ExecutionStats[mock.StatsStart]
+	case *mock.MeshnetAndVPN:
+		return v.ExecutionStats[mock.StatsStart]
+	case *tunnelClosingMesh:
+		return v.ExecutionStats[mock.StatsStart]
+	}
+	t.Fatalf("no start count for %T", v)
+	return 0
 }
 
 func TestRefreshVPN_VPNFailure(t *testing.T) {
@@ -178,6 +264,8 @@ func TestRefreshVPNWhenKsIsOffAtNetworkChange(t *testing.T) {
 
 	// refresh is successful => kill switch is kept with internallyEnabled state
 	combined.vpnet = &mock.WorkingVPN{ErrNetworkChanges: mock.ErrOnPurpose}
+	// failed reconnect recovers by marking VPN as stopped, connect it back
+	combined.isVpnSet = true
 	nic3Name := "nic3"
 	combined.devices = func(mapset.Set[string]) mapset.Set[string] {
 		return mapset.NewSet(nic1Name, nic3Name)
@@ -270,4 +358,38 @@ func TestFallbackCaseForRefreshVPN(t *testing.T) {
 	assert.Equal(t, 2, vpnet.ExecutionStats[mock.StatsStart])
 
 	assert.True(t, combined.isConnectedToVPN())
+}
+
+func TestRefreshVPN_KillSwitchIsOnWhileMeshnetIsRecreated(t *testing.T) {
+	category.Set(t, category.Unit)
+
+	ctx := context.Background()
+	combined := GetTestCombined()
+	vpnet := combined.vpnet.(*mock.WorkingVPN)
+	assert.NoError(t, combined.setMesh(mesh.MachineMap{}, netip.IPv4Unspecified(), ""))
+	assert.NoError(t, combined.start(
+		ctx,
+		vpn.Credentials{},
+		vpn.ServerData{},
+		config.Allowlist{},
+		config.DNS{"1.1.1.1"},
+	))
+
+	// enabled firewall mock records the applied configs
+	fw := combined.fw.(*firewallmock.Firewall)
+	assert.NoError(t, fw.Enable())
+	combined.mesh.(*workingMesh).networkChangedErr = mock.ErrOnPurpose
+
+	assert.NoError(t, combined.refreshVPN(ctx))
+
+	meshnetRecreated := false
+	for _, cfg := range fw.AppliedConfigs {
+		if cfg.MeshnetInfo == nil {
+			meshnetRecreated = true
+			assert.True(t, cfg.KillSwitch)
+		}
+	}
+	assert.True(t, meshnetRecreated)
+	assert.Equal(t, 1, vpnet.ExecutionStats[mock.StatsStart])
+	assert.Equal(t, disabledByUser, combined.KillSwitchState)
 }

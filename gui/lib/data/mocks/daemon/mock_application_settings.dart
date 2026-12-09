@@ -23,10 +23,10 @@ final class MockApplicationSettings extends CancelableDelayed {
   final MockServersList serversList;
   final MockVpnStatus vpnStatus;
   MockApplicationSettings(this.stream, this.serversList, this.vpnStatus) {
-    setDefaults();
+    _setSettings(_defaults());
   }
 
-  static var delayDuration = Duration(milliseconds: 500);
+  Duration delayDuration = Duration(milliseconds: 200);
 
   var _settings = SettingsResponse();
   String? error;
@@ -45,14 +45,14 @@ final class MockApplicationSettings extends CancelableDelayed {
   SettingsResponse get settings => _settings;
   Settings get currentSettings => settings.data;
 
-  void replaceSettings(Settings value) {
-    setSettings(
+  Future<void> replaceSettings(Settings value) async {
+    await updateSettings(
       killSwitch: value.hasKillSwitch() ? value.killSwitch : null,
       vpnProtocol: value.hasVpnProtocol() ? value.vpnProtocol : null,
     );
   }
 
-  Future<Payload> setSettings({
+  Future<Payload> updateSettings({
     ConsentMode? analyticsConsent,
     bool? firewall,
     int? fwmark,
@@ -96,7 +96,7 @@ final class MockApplicationSettings extends CancelableDelayed {
         tray: tray ?? val.userSettings.tray,
       ),
     );
-    _settings = SettingsResponse(data: s);
+    _setSettings(s);
 
     stream.add(AppState(settingsChange: s));
 
@@ -111,6 +111,10 @@ final class MockApplicationSettings extends CancelableDelayed {
     );
   }
 
+  void _setSettings(Settings s) {
+    _settings = SettingsResponse(data: s);
+  }
+
   PingResponse pingResponse = PingResponse(
     type: Int64(DaemonStatusCode.success),
     major: Int64(1),
@@ -120,21 +124,40 @@ final class MockApplicationSettings extends CancelableDelayed {
   );
 
   Future<Payload> setDefaults() async {
-    return await setSettings(
+    final s = _defaults();
+    return updateSettings(
+      analyticsConsent: s.analyticsConsent,
+      firewall: s.firewall,
+      fwmark: s.fwmark,
+      vpnProtocol: s.vpnProtocol,
+      killSwitch: s.killSwitch,
+      lanDiscovery: s.lanDiscovery,
+      notify: s.userSettings.notify,
+      postquantumVpn: s.postquantumVpn,
+      routing: s.routing,
+      realTimeProtection: s.realTimeProtection,
+      tray: s.userSettings.tray,
+      allowList: s.allowlist,
+      autoConnectData: s.autoConnectData,
+      dns: s.dns,
+    );
+  }
+
+  Settings _defaults() {
+    return Settings(
       analyticsConsent: ConsentMode.UNDEFINED,
       firewall: true,
       fwmark: 0xAB12,
       vpnProtocol: VPNProtocol.VPN_PROTOCOL_NORDLYNX,
       killSwitch: false,
       lanDiscovery: false,
-      notify: false,
       postquantumVpn: false,
       routing: false,
       realTimeProtection: false,
-      tray: true,
-      allowList: Allowlist(),
+      allowlist: Allowlist(),
       autoConnectData: AutoconnectData(),
       dns: [],
+      userSettings: UserSpecificSettings(notify: false, tray: true),
     );
   }
 
@@ -159,7 +182,10 @@ final class MockApplicationSettings extends CancelableDelayed {
       });
     }
 
-    final res = await setSettings(allowList: allowlist, lanDiscovery: enabled);
+    final res = await updateSettings(
+      allowList: allowlist,
+      lanDiscovery: enabled,
+    );
     if (hasLan) {
       return SetLANDiscoveryResponse(
         setLanDiscoveryStatus:
@@ -210,7 +236,7 @@ final class MockApplicationSettings extends CancelableDelayed {
         subnets.removeWhere((s) => newSubnet.contains(Subnet.fromString(s)));
         subnets.add(request.setAllowlistSubnetRequest.subnet);
         if (newSubnet.cidr != null && newSubnet.cidr! <= 8) {
-          await setSettings(
+          await updateSettings(
             allowList: Allowlist(
               ports: Ports(udp: portsUdp, tcp: portsTcp),
               subnets: subnets,
@@ -263,7 +289,7 @@ final class MockApplicationSettings extends CancelableDelayed {
       }
     }
 
-    return await setSettings(
+    return updateSettings(
       allowList: Allowlist(
         ports: Ports(udp: portsUdp, tcp: portsTcp),
         subnets: subnets,
@@ -315,7 +341,7 @@ final class MockApplicationSettings extends CancelableDelayed {
       }
     }
 
-    return await setSettings(vpnProtocol: vpnProtocol);
+    return updateSettings(vpnProtocol: vpnProtocol);
   }
 
   Future<SetRealTimeProtectionResponse> setRealTimeProtection(
@@ -332,7 +358,7 @@ final class MockApplicationSettings extends CancelableDelayed {
 
     bool replaceDns =
         _settings.data.dns.isNotEmpty && request.realTimeProtection;
-    final res = await setSettings(
+    final res = await updateSettings(
       realTimeProtection: request.realTimeProtection,
       dns: [],
     );
@@ -369,7 +395,10 @@ final class MockApplicationSettings extends CancelableDelayed {
 
     final hasRealTimeProtection = _settings.data.realTimeProtection;
 
-    final res = await setSettings(realTimeProtection: false, dns: request.dns);
+    final res = await updateSettings(
+      realTimeProtection: false,
+      dns: request.dns,
+    );
     if (res.type.toInt() != DaemonStatusCode.success) {
       return SetDNSResponse(errorCode: SetErrorCode.FAILURE);
     }
@@ -384,13 +413,11 @@ final class MockApplicationSettings extends CancelableDelayed {
 
   Future<Payload> setAutoConnect(SetAutoconnectRequest request) async {
     if (!request.enabled) {
-      return await setSettings(
-        autoConnectData: AutoconnectData(enabled: false),
-      );
+      return updateSettings(autoConnectData: AutoconnectData(enabled: false));
     }
 
     if (!request.hasServerGroup() && !request.hasServerTag()) {
-      return await setSettings(autoConnectData: AutoconnectData(enabled: true));
+      return updateSettings(autoConnectData: AutoconnectData(enabled: true));
     }
 
     final params = ConnectRequest(
@@ -404,7 +431,7 @@ final class MockApplicationSettings extends CancelableDelayed {
       throw "server not found";
     }
 
-    return await setSettings(
+    return updateSettings(
       autoConnectData: AutoconnectData(
         enabled: true,
         serverGroup: request.serverGroup.isEmpty

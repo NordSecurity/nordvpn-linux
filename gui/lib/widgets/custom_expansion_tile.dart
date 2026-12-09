@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:nordvpn/i18n/strings.g.dart';
@@ -117,12 +119,12 @@ class _CustomExpansionTileState extends State<CustomExpansionTile> {
       return;
     }
 
-    SemanticsService.sendAnnouncement(
+    unawaited(SemanticsService.sendAnnouncement(
       View.of(context),
       _isExpanded
           ? t.a11y.expandibleEntryExpanded
           : t.a11y.expandibleEntryCollapsed,
       Directionality.of(context),
-    );
+    ));
   }
 }

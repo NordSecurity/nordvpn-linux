@@ -20,7 +20,7 @@ void runAutoConnectSettingsTests() async {
       "shows fastest server label when standard VPN servers are set as auto-connect target",
       (tester) async {
         final app = await tester.setupIntegrationTests();
-        await app.appSettings.setSettings(
+        await app.appSettings.updateSettings(
           autoConnectData: AutoconnectData(
             enabled: true,
             serverGroup: ServerGroup.STANDARD_VPN_SERVERS,
@@ -57,7 +57,7 @@ void runAutoConnectSettingsTests() async {
         expect(screen.isSecureMyConnectionButtonEnabled(), isFalse);
 
         // connect to different location and 'Secure my connection' is enabled again
-        app.connect(countryCode: "FR", city: "Paris");
+        await app.connect(countryCode: "FR", city: "Paris");
         await app.waitUntilConnected(country: "FR", city: "Paris");
 
         expect(screen.isSecureMyConnectionButtonEnabled(), isTrue);

@@ -149,4 +149,9 @@ final class VpnScreenHandle extends ScreenHandle {
     expect(disconnectFinder, findsOneWidget);
     return disconnectFinder;
   }
+
+  bool isConnectedToVPN() {
+    final r = find.textContaining(t.ui.secured);
+    return r.evaluate().isNotEmpty;
+  }
 }

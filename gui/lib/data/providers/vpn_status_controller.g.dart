@@ -37,7 +37,7 @@ final class VpnStatusControllerProvider
 }
 
 String _$vpnStatusControllerHash() =>
-    r'1bac3bfd3e546bb43f4dd8ade2e3e87147fa5aa1';
+    r'ada167f2954cf070ff59727e4cd226e0ab914c93';
 
 /// Handles the VPN connection functionality
 

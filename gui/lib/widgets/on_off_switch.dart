@@ -133,7 +133,7 @@ final class OnOffSwitchState extends State<OnOffSwitch> {
     }
 
     _loadingManager.startLoading();
-    widget.onChanged!(!_isSwitched)
+    await widget.onChanged!(!_isSwitched)
         .then((_) {
           _loadingManager.stopLoading(false);
         })

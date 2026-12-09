@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
@@ -98,19 +100,23 @@ class _ContextMenuState extends State<ContextMenu>
   void _open() {
     _overlayController.show();
     _animationController.forward();
-    SemanticsService.sendAnnouncement(
-      View.of(context),
-      t.a11y.listWithItems(number: widget.items.length),
-      Directionality.of(context),
+    unawaited(
+      SemanticsService.sendAnnouncement(
+        View.of(context),
+        t.a11y.listWithItems(number: widget.items.length),
+        Directionality.of(context),
+      ),
     );
   }
 
   void _close() {
-    _animationController.reverse().then((_) {
-      if (mounted) {
-        _overlayController.hide();
-      }
-    });
+    unawaited(
+      _animationController.reverse().then((_) {
+        if (mounted) {
+          _overlayController.hide();
+        }
+      }),
+    );
   }
 
   void _toggle() {
@@ -121,8 +127,8 @@ class _ContextMenuState extends State<ContextMenu>
     }
   }
 
-  void _onItemTapped(VoidCallback itemOnTap) {
-    _animationController.reverse().then((_) {
+  Future<void> _onItemTapped(VoidCallback itemOnTap) async {
+    await _animationController.reverse().then((_) {
       if (mounted) {
         _overlayController.hide();
         itemOnTap();
@@ -192,7 +198,6 @@ class _ContextMenuState extends State<ContextMenu>
                   ),
                   child: SizeTransition(
                     sizeFactor: _animation,
-                    axisAlignment: -1,
                     child: FocusScope(
                       node: _menuScopeNode,
                       child: Shortcuts(

@@ -18,6 +18,14 @@ PLATFORMS=$3
 DOCKERFILE_FOLDER=$4
 IMAGE="$IMAGE_NAME:$IMAGE_VERSION"
 
+if [[ "$PLATFORMS" == *,* ]]; then
+	# check if multi-platform build is supported
+	if docker info -f '{{ .DriverStatus }}' | grep -vq containerd; then
+		echo "Enable multi-platform build for docker https://docs.docker.com/build/building/multi-platform/#simple-multi-platform-build-using-emulation and https://docs.docker.com/build/building/multi-platform/#install-qemu-manually"
+		exit 1
+	fi
+fi
+
 if [ "$PUSH_TO_REGISTRY" = true ]; then
 	# never overwrite an image that is already in the registry
 	if docker buildx imagetools inspect "$IMAGE" >/dev/null 2>&1; then
@@ -26,11 +34,6 @@ if [ "$PUSH_TO_REGISTRY" = true ]; then
 	fi
 	OUTPUT=--push
 else
-	# local docker can hold only one platform per image
-	if [[ "$PLATFORMS" == *,* ]]; then
-		echo "without --push only one platform can be built, e.g. linux/amd64"
-		exit 1
-	fi
 	OUTPUT=--load
 fi
 
@@ -44,6 +47,7 @@ fi
 
 echo "Building $IMAGE for $PLATFORMS"
 docker buildx build \
+	--provenance=false \
 	--builder "$BUILDER" \
 	--platform "$PLATFORMS" \
 	--tag "$IMAGE" \

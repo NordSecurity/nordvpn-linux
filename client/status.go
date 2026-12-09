@@ -18,7 +18,8 @@ func SpecialtyGroupLabel(status *pb.StatusResponse) string {
 		group = config.ServerGroup_NW_OBFUSCATED
 	}
 
-	//exhaustive:ignore [only specialty groups have a label]
+	// only specialty groups have a label
+	//exhaustive:ignore
 	switch group {
 	case config.ServerGroup_DOUBLE_VPN,
 		config.ServerGroup_ONION_OVER_VPN,

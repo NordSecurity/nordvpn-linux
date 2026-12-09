@@ -316,8 +316,7 @@ func (r *RPC) connectWithParameters(ctx context.Context,
 
 	serverSelection, err := selectServer(r, &insights, cfg, inputServerTag, in.GetServerGroup(), excludedServer)
 	if err != nil {
-		var errorCode *internal.ErrorWithCode
-		if errors.As(err, &errorCode) {
+		if errorCode, ok := errors.AsType[*internal.ErrorWithCode](err); ok {
 			if errorCode.Code == internal.CodeDedicatedServersNotReady {
 				r.publishDedicatedServerStatus(serverSelection.DedicatedServerStatus)
 			}

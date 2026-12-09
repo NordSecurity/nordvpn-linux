@@ -168,6 +168,7 @@ func peersToOutputString(peers *pb.PeerList, condition string) string {
 	return builder.String()
 }
 
+//nolint:goconst // output labels read better inline
 func selfToOutputString(peer *pb.Peer) string {
 	// if peer has nickname, then it will be displayed first, otherwise is the hostname
 	var title keyval

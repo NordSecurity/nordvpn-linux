@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:nordvpn/constants.dart';
 import 'package:nordvpn/theme/allow_list_theme.dart';
+import 'package:nordvpn/theme/app_navigation_bar_theme.dart';
 import 'package:nordvpn/theme/app_theme.dart';
 import 'package:nordvpn/theme/aurora_design.dart';
 import 'package:nordvpn/theme/autoconnect_panel_theme.dart';
@@ -14,7 +15,6 @@ import 'package:nordvpn/theme/input_theme.dart';
 import 'package:nordvpn/theme/interactive_list_view_theme.dart';
 import 'package:nordvpn/theme/loading_indicator_theme.dart';
 import 'package:nordvpn/theme/login_form_theme.dart';
-import 'package:nordvpn/theme/nav_rail_theme.dart';
 import 'package:nordvpn/theme/on_off_switch_theme.dart';
 import 'package:nordvpn/theme/radio_button_theme.dart';
 import 'package:nordvpn/theme/servers_list_theme.dart';
@@ -47,7 +47,6 @@ final class NordVpnTheme {
     return data.copyWith(
       scaffoldBackgroundColor: design.semanticColors.bgPrimary,
       disabledColor: design.semanticColors.textDisabled,
-      navigationBarTheme: _navigationBarTheme(),
       tabBarTheme: _tabBarTheme(),
       appBarTheme: _appBarTheme(),
       colorScheme: _colorScheme(),
@@ -80,23 +79,10 @@ final class NordVpnTheme {
         _errorScreenThemeExt(),
         _consentScreenThemeExt(),
         _popupThemeExt(),
-        _navRailThemeExt(),
+        _appNavigationBarThemeExt(),
         _contextMenuThemeExt(),
         _toastThemeExt(),
       ],
-    );
-  }
-
-  NavigationBarThemeData _navigationBarTheme() {
-    return NavigationBarThemeData(
-      indicatorColor: design.semanticColors.bgSecondary,
-      backgroundColor: design.semanticColors.bgPrimary,
-      surfaceTintColor: design.colors.transparent,
-      labelTextStyle: WidgetStateProperty.all(
-        design.typography.body.copyWith(
-          color: design.semanticColors.textPrimary,
-        ),
-      ),
     );
   }
 
@@ -629,29 +615,45 @@ final class NordVpnTheme {
   }
 
   InputTheme _inputThemeExt() {
+    const height = 36.0;
+    const iconSlot = 16.0;
+
     return InputTheme(
-      height: 56,
-      errorStyle: design.typography.subBody.copyWith(
-        color: design.semanticColors.textCritical,
+      height: height,
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.spacing4,
+        vertical: AppSpacing.spacing2,
       ),
-      textStyle: design.typography.body.copyWith(
+      borderRadius: AppBorderRadius.md,
+      fillColor: design.semanticColors.bgSecondary,
+      textStyle: design.typography.subBody.copyWith(
         color: design.semanticColors.textPrimary,
       ),
+      hintStyle: design.typography.subBody.copyWith(
+        color: design.semanticColors.textSecondary,
+      ),
+      errorStyle: design.typography.bodyXsMedium.copyWith(
+        color: design.semanticColors.textCritical,
+      ),
+      iconSize: 32,
+      suffixIconWidth: iconSlot + AppSpacing.spacing4 + AppSpacing.spacing1,
+      clearButtonSize: const Size.square(AppSpacing.spacing6),
+      statusMessagePadding: const EdgeInsets.only(top: AppSpacing.spacing1),
       enabled: EnabledStyle(
-        borderColor: design.semanticColors.borderPrimary,
-        borderWidth: 1,
+        borderColor: design.semanticColors.borderInput,
+        borderWidth: AppBorderWidth.md,
       ),
       focused: FocusedStyle(
-        borderColor: design.semanticColors.bgAccent,
-        borderWidth: 2,
+        borderColor: design.semanticColors.borderAccent,
+        borderWidth: AppBorderWidth.md,
       ),
       error: ErrorStyle(
         borderColor: design.semanticColors.borderCritical,
-        borderWidth: 1,
+        borderWidth: AppBorderWidth.md,
       ),
       focusedError: FocusedErrorStyle(
         borderColor: design.semanticColors.borderCritical,
-        borderWidth: 1,
+        borderWidth: AppBorderWidth.md,
       ),
       icon: IconStyle(
         color: design.semanticColors.textPrimary,
@@ -756,22 +758,47 @@ final class NordVpnTheme {
   }
 
   DropdownTheme _dropdownThemeExt() {
-    const borderRadius = 4.0;
     final color = design.semanticColors.bgSecondary;
+    final menuShadow = mode == ThemeMode.light
+        ? AppBoxShadows.lightLg.first
+        : AppBoxShadows.darkLg.first;
 
     return DropdownTheme(
       color: color,
-      borderRadius: borderRadius,
-      borderColor: design.semanticColors.borderPrimary,
+      disabledColor: design.semanticColors.bgPrimary,
+      borderRadius: AppBorderRadius.md,
+      borderColor: design.semanticColors.borderInput,
+      disabledBorderColor: design.semanticColors.borderSecondary,
       focusBorderColor: design.semanticColors.borderAccent,
       errorBorderColor: design.semanticColors.borderCritical,
       borderWidth: AppBorderWidth.md,
-      horizontalPadding: AppSpacing.spacing2,
+      height: 36,
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.spacing4,
+        vertical: AppSpacing.spacing2,
+      ),
+      spacing: AppSpacing.spacing2,
+      iconSize: 16,
+      textStyle: design.typography.subBody.copyWith(
+        color: design.semanticColors.textPrimary,
+      ),
+      disabledTextStyle: design.typography.subBody.copyWith(
+        color: design.semanticColors.textDisabled,
+      ),
+      menuOffset: AppSpacing.spacing1,
       itemStyle:
           MenuItemButton.styleFrom(
             padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.spacing2,
+              horizontal: AppSpacing.spacing4,
             ),
+            minimumSize: const Size(0, 40),
+            visualDensity: VisualDensity.standard,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            shape: const RoundedRectangleBorder(
+              borderRadius: AppBorderRadius.sm,
+            ),
+            textStyle: design.typography.subBody,
+            foregroundColor: design.semanticColors.textPrimary,
             overlayColor: design.colors.transparent,
           ).copyWith(
             backgroundColor: _hoverButtonBackgroundColor(
@@ -781,9 +808,23 @@ final class NordVpnTheme {
           ),
       menuStyle: MenuStyle(
         backgroundColor: WidgetStatePropertyAll(color),
+        surfaceTintColor: WidgetStatePropertyAll(design.colors.transparent),
+        shadowColor: WidgetStatePropertyAll(menuShadow.color),
+        elevation: const WidgetStatePropertyAll(4),
+        visualDensity: VisualDensity.standard,
+        padding: const WidgetStatePropertyAll(
+          EdgeInsets.symmetric(
+            horizontal: AppSpacing.spacing1,
+            vertical: AppSpacing.spacing2,
+          ),
+        ),
         shape: WidgetStatePropertyAll(
           RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(borderRadius),
+            borderRadius: AppBorderRadius.md,
+            side: BorderSide(
+              color: design.semanticColors.borderPrimary,
+              width: AppBorderWidth.md,
+            ),
           ),
         ),
       ),
@@ -808,11 +849,24 @@ final class NordVpnTheme {
 
   InteractiveListViewTheme _interactiveListViewThemeExt() {
     return InteractiveListViewTheme(
-      borderRadius: 4,
-      borderColor: design.semanticColors.borderPrimary,
+      borderRadius: AppBorderRadius.full,
+      borderColor: design.semanticColors.borderSecondary,
       focusBorderColor: design.semanticColors.borderAccent,
+      errorBorderColor: design.semanticColors.borderCritical,
       borderWidth: 1,
       verticalSpaceSmall: 8,
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.spacing3,
+        vertical: AppSpacing.spacing2_5,
+      ),
+      textStyle: design.typography.subBody.copyWith(
+        color: design.semanticColors.textPrimary,
+      ),
+      clearButtonSize: 26,
+      clearButtonEndPadding: AppSpacing.spacing3,
+      clearButtonGap: AppSpacing.spacing1,
+      leadingWidgetSize: AppSpacing.spacing10,
+      leadingWidgetGap: AppSpacing.spacing2,
     );
   }
 
@@ -870,17 +924,20 @@ final class NordVpnTheme {
     );
   }
 
-  NavRailTheme _navRailThemeExt() {
-    return NavRailTheme(
+  AppNavigationBarTheme _appNavigationBarThemeExt() {
+    return AppNavigationBarTheme(
       railBg: design.semanticColors.bgPrimary,
-      railWidth: 80,
-      containerWidth: 40,
-      containerHeight: 40,
+      railWidth: AppSpacing.spacing20,
+      containerWidth: AppSpacing.spacing10,
+      containerHeight: AppSpacing.spacing10,
       betweenIconsGap: AppSpacing.spacing2,
       iconsPaddingTop: AppSpacing.spacing3,
-      iconsMargin: AppSpacing.spacing2,
+      defaultIconSize: AppSpacing.spacing6,
+      activeIconSize: 26,
       radius: AppBorderRadius.md,
       selectedItemBg: design.semanticColors.bgTertiary,
+      iconColor: design.semanticColors.textPrimary,
+      indicatorColor: design.semanticColors.textSuccess,
     );
   }
 

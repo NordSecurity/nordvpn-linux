@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:theme_tailor_annotation/theme_tailor_annotation.dart';
 
-part 'nav_rail_theme.tailor.dart';
+part 'app_navigation_bar_theme.tailor.dart';
 
 @tailorMixin
-final class NavRailTheme extends ThemeExtension<NavRailTheme>
-    with _$NavRailThemeTailorMixin {
+final class AppNavigationBarTheme extends ThemeExtension<AppNavigationBarTheme>
+    with _$AppNavigationBarThemeTailorMixin {
   @override
   final Color railBg;
 
@@ -25,7 +25,10 @@ final class NavRailTheme extends ThemeExtension<NavRailTheme>
   final double iconsPaddingTop;
 
   @override
-  final double iconsMargin;
+  final double defaultIconSize;
+
+  @override
+  final double activeIconSize;
 
   @override
   final BorderRadius radius;
@@ -33,15 +36,24 @@ final class NavRailTheme extends ThemeExtension<NavRailTheme>
   @override
   final Color selectedItemBg;
 
-  NavRailTheme({
+  @override
+  final Color iconColor;
+
+  @override
+  final Color indicatorColor;
+
+  AppNavigationBarTheme({
     required this.railBg,
     required this.railWidth,
     required this.containerWidth,
     required this.containerHeight,
     required this.betweenIconsGap,
     required this.iconsPaddingTop,
-    required this.iconsMargin,
+    required this.defaultIconSize,
+    required this.activeIconSize,
     required this.radius,
     required this.selectedItemBg,
+    required this.iconColor,
+    required this.indicatorColor,
   });
 }

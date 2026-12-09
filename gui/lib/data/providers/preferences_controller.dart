@@ -17,7 +17,7 @@ class PreferencesController extends _$PreferencesController {
   @override
   Future<UserPreferences> build() async {
     final repo = ref.watch(userPreferencesProvider);
-    return await repo.loadPreferences();
+    return repo.loadPreferences();
   }
 
   Future<void> setAppearance(ThemeMode value) async {

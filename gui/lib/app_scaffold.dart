@@ -1,18 +1,22 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nordvpn/constants.dart';
+import 'package:nordvpn/data/providers/vpn_status_controller.dart';
 import 'package:nordvpn/i18n/strings.g.dart';
 import 'package:nordvpn/internal/scaler_responsive_box.dart';
 import 'package:nordvpn/router/routes.dart';
-import 'package:nordvpn/theme/nav_rail_theme.dart';
-import 'package:nordvpn/widgets/dynamic_theme_image.dart';
+import 'package:nordvpn/theme/app_navigation_bar_theme.dart';
+import 'package:nordvpn/widgets/app_navigation_bar.dart';
 
 enum NavDestination {
   home(
     route: AppRoute.vpn,
     iconOff: "home_off.svg",
     iconOn: "home_on.svg",
+    iconOffConnected: "home_off_connected.svg",
+    iconOnConnected: "home_on_connected.svg",
     key: Key("homeNavIcon"),
   ),
   settings(
@@ -31,6 +35,8 @@ enum NavDestination {
   final AppRoute route;
   final String iconOff;
   final String iconOn;
+  final String iconOffConnected;
+  final String iconOnConnected;
   final Key? key;
   final bool debugOnly;
 
@@ -38,9 +44,20 @@ enum NavDestination {
     required this.route,
     required this.iconOff,
     required this.iconOn,
+    String? iconOffConnected,
+    String? iconOnConnected,
     this.key,
     this.debugOnly = false,
-  });
+  }) : iconOffConnected = iconOffConnected ?? iconOff,
+       iconOnConnected = iconOnConnected ?? iconOn;
+
+  String icon({required bool selected, required bool connected}) =>
+      switch ((selected, connected)) {
+        (true, true) => iconOnConnected,
+        (true, false) => iconOn,
+        (false, true) => iconOffConnected,
+        (false, false) => iconOff,
+      };
 
   static List<NavDestination> get visible =>
       values.where((d) => !d.debugOnly || kDebugMode).toList(growable: false);
@@ -73,7 +90,6 @@ final class AppScaffold extends StatelessWidget {
     final destinations = NavDestination.visible;
     final location = GoRouterState.of(context).uri.toString();
     final current = NavDestination.fromRoute(location);
-    final selectedIndex = current != null ? destinations.indexOf(current) : -1;
 
     return Scaffold(
       body: FocusTraversalGroup(
@@ -83,12 +99,11 @@ final class AppScaffold extends StatelessWidget {
             FocusTraversalOrder(
               order: const NumericFocusOrder(0),
               child: FocusTraversalGroup(
-                child: NavRail(
-                  destinations: destinations,
-                  selectedIndex: selectedIndex,
-                  onDestinationSelected: (dest) {
-                    context.navigateToRoute(dest.route);
-                  },
+                child: AppNavigationBar(
+                  items: [
+                    for (final dest in destinations)
+                      _buildNavItem(context, dest, selected: dest == current),
+                  ],
                 ),
               ),
             ),
@@ -108,63 +123,22 @@ final class AppScaffold extends StatelessWidget {
       ),
     );
   }
-}
-
-final class NavRail extends StatelessWidget {
-  final List<NavDestination> destinations;
-  final int selectedIndex;
-  final ValueChanged<NavDestination> onDestinationSelected;
-
-  const NavRail({
-    super.key,
-    required this.destinations,
-    required this.selectedIndex,
-    required this.onDestinationSelected,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final navTheme = context.navRailTheme;
-    final textScaler = MediaQuery.textScalerOf(context);
-
-    return Padding(
-      padding: EdgeInsets.only(top: navTheme.iconsPaddingTop),
-      child: Container(
-        width: textScaler.scale(navTheme.railWidth),
-        color: navTheme.railBg,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          spacing: textScaler.scale(navTheme.betweenIconsGap),
-          children: [
-            for (final (i, dest) in destinations.indexed)
-              _buildNavItem(dest, i, navTheme, textScaler),
-          ],
-        ),
-      ),
-    );
-  }
 
   Widget _buildNavItem(
-    NavDestination dest,
-    int index,
-    NavRailTheme navTheme,
-    TextScaler textScaler,
-  ) {
-    final item = NavItem(
-      key: dest.key,
-      iconOff: dest.iconOff,
-      iconOn: dest.iconOn,
-      selected: selectedIndex == index,
-      label: dest.semanticLabel,
-      onClick: () => onDestinationSelected(dest),
-    );
+    BuildContext context,
+    NavDestination dest, {
+    required bool selected,
+  }) {
+    final theme = context.appNavigationBarTheme;
+    final textScaler = MediaQuery.textScalerOf(context);
+    final item = _NavItem(dest: dest, selected: selected);
 
     if (!dest.debugOnly) return item;
 
     return ClipRect(
       child: SizedBox(
-        width: textScaler.scale(navTheme.containerWidth),
-        height: textScaler.scale(navTheme.containerHeight),
+        width: textScaler.scale(theme.containerWidth),
+        height: textScaler.scale(theme.containerHeight),
         child: Banner(
           textStyle: const TextStyle(
             fontWeight: FontWeight.bold,
@@ -181,85 +155,28 @@ final class NavRail extends StatelessWidget {
   }
 }
 
-final class NavItem extends StatefulWidget {
-  final String iconOff;
-
-  final String iconOn;
-
+final class _NavItem extends ConsumerWidget {
+  final NavDestination dest;
   final bool selected;
 
-  final String label;
-
-  final VoidCallback onClick;
-
-  const NavItem({
-    super.key,
-    required this.iconOff,
-    required this.iconOn,
-    required this.selected,
-    required this.label,
-    required this.onClick,
-  });
+  const _NavItem({required this.dest, required this.selected});
 
   @override
-  State<NavItem> createState() => _NavItemState();
-}
-
-final class _NavItemState extends State<NavItem> {
-  bool _hovered = false;
-  bool _focused = false;
-
-  late final Map<Type, Action<Intent>> _actions = <Type, Action<Intent>>{
-    ActivateIntent: CallbackAction<ActivateIntent>(
-      onInvoke: (_) {
-        widget.onClick();
-        return null;
-      },
-    ),
-  };
-
-  @override
-  Widget build(BuildContext context) {
-    final navTheme = context.navRailTheme;
-    final textScaler = MediaQuery.textScalerOf(context);
-    final active = widget.selected || _hovered || _focused;
-
-    return MergeSemantics(
-      child: Semantics(
-        button: true,
-        enabled: true,
-        selected: widget.selected,
-        label: widget.label,
-        child: FocusableActionDetector(
-          actions: _actions,
-          mouseCursor: SystemMouseCursors.click,
-          onShowHoverHighlight: (value) => setState(() => _hovered = value),
-          onShowFocusHighlight: (value) => setState(() => _focused = value),
-          child: GestureDetector(
-            onTap: widget.onClick,
-            child: Container(
-              width: textScaler.scale(navTheme.containerWidth),
-              height: textScaler.scale(navTheme.containerHeight),
-              decoration: active
-                  ? BoxDecoration(
-                      color: navTheme.selectedItemBg,
-                      borderRadius: navTheme.radius,
-                    )
-                  : null,
-              child: Center(
-                child: Padding(
-                  padding: EdgeInsets.all(navTheme.iconsMargin),
-                  child: ExcludeSemantics(
-                    child: DynamicThemeImage(
-                      widget.selected ? widget.iconOn : widget.iconOff,
-                    ),
-                  ),
-                ),
-              ),
-            ),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final connected =
+        dest == NavDestination.home &&
+        ref.watch(
+          vpnStatusControllerProvider.select(
+            (status) => status.value?.isConnected() ?? false,
           ),
-        ),
-      ),
+        );
+
+    return AppNavigationBarItem(
+      key: dest.key,
+      icon: dest.icon(selected: selected, connected: connected),
+      selected: selected,
+      label: dest.semanticLabel,
+      onClick: () => context.navigateToRoute(dest.route),
     );
   }
 }

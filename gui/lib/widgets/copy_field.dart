@@ -95,8 +95,8 @@ final class CopyField extends StatelessWidget {
   IconButton _copyButton(String text) {
     return IconButton(
       tooltip: t.ui.copy,
-      onPressed: () {
-        Clipboard.setData(ClipboardData(text: text));
+      onPressed: () async {
+        await Clipboard.setData(ClipboardData(text: text));
       },
       icon: DynamicThemeImage("copy_icon.svg"),
     );

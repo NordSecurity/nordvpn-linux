@@ -29,7 +29,7 @@ func (c *cmd) Ping() error {
 	case internal.CodeDaemonOffline:
 		return internal.ErrDaemonConnectionRefused
 	case internal.CodeOutdated:
-		return ErrUpdateAvailable
+		return &updateAvailableError{version: resp.LatestVersion}
 	}
 
 	return nil

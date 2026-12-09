@@ -163,7 +163,7 @@ final class MockAccountInfo extends CancelableDelayed {
               .sublist(0, _numberOfDipServers!)
         : null;
 
-    return await _updateAccount(
+    return _updateAccount(
       type: Int64(DaemonStatusCode.success),
       email: "fake@fake.com",
       expiresAt: DateTime(2030),

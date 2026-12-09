@@ -227,7 +227,7 @@ func (c *cmd) FileshareAutoCompleteClear(ctx *cli.Context) {
 	if ctx.NArg() == 0 {
 		fmt.Println("all\nhelp")
 	} else {
-		if ctx.Args().Get(0) == "all" {
+		if ctx.Args().Get(0) == "all" { //nolint:goconst // command argument
 			return
 		}
 		last := ctx.Args().Get(ctx.Args().Len() - 1)

@@ -169,6 +169,7 @@ func TestDoAutoConnect(t *testing.T) {
 				rpc.serversAPI = core_test.NewMockServersAPI()
 				mockConfigManager := newMockConfigManager()
 
+				//nolint:staticcheck
 				updateAutoconnectData(mockConfigManager, config.AutoConnectData{Country: "DE", City: "Berlin", Group: config.ServerGroup_DOUBLE_VPN, ServerTag: "double_vpn"})
 
 				rpc.cm = mockConfigManager
@@ -197,7 +198,8 @@ func TestDoAutoConnect_ObfuscatedGroupNeedsNordWhisper(t *testing.T) {
 			rpc.serversAPI = core_test.NewMockServersAPI()
 			mockConfigManager := newMockConfigManager()
 			updateAutoconnectData(mockConfigManager, config.AutoConnectData{
-				Group:     config.ServerGroup_NW_OBFUSCATED,
+				Group: config.ServerGroup_NW_OBFUSCATED,
+				//nolint:staticcheck
 				ServerTag: "obfuscated_servers",
 			})
 			mockConfigManager.c.VPNProtocol = vpnProtocol
@@ -213,7 +215,8 @@ func TestDoAutoConnect_DedicatedServerFallback_ServiceExpired(t *testing.T) {
 
 	mockConfigManager := newMockConfigManager()
 	updateAutoconnectData(mockConfigManager, config.AutoConnectData{
-		Group:     config.ServerGroup_DEDICATED_SERVER,
+		Group: config.ServerGroup_DEDICATED_SERVER,
+		//nolint:staticcheck
 		ServerTag: "Dedicated Server",
 	})
 
@@ -260,7 +263,8 @@ func TestDoAutoConnect_DedicatedServerFallback_FeatureDisabledInRemoteConfig(t *
 
 	mockConfigManager := newMockConfigManager()
 	updateAutoconnectData(mockConfigManager, config.AutoConnectData{
-		Group:     config.ServerGroup_DEDICATED_SERVER,
+		Group: config.ServerGroup_DEDICATED_SERVER,
+		//nolint:staticcheck
 		ServerTag: "Dedicated Server",
 	})
 

@@ -134,12 +134,7 @@ func (m *mockRawClientAPI) Base() string {
 func (m *mockRawClientAPI) CreateUser(email, password string) (*core.UserCreateResponse, error) {
 	return &core.UserCreateResponse{}, nil
 }
-func (m *mockRawClientAPI) Orders(token string) ([]core.Order, error) {
-	return []core.Order{}, nil
-}
-func (m *mockRawClientAPI) Payments(token string) ([]core.PaymentResponse, error) {
-	return []core.PaymentResponse{}, nil
-}
+
 func (m *mockRawClientAPI) Purchases(token string) (core.PurchasesResult, error) {
 	return core.PurchasesResult{}, nil
 }
@@ -211,12 +206,6 @@ func (m *mockClientAPI) MultifactorAuthStatus() (*core.MultifactorAuthStatusResp
 }
 func (m *mockClientAPI) Logout() error {
 	return m.mockRawClientAPI.Logout("")
-}
-func (m *mockClientAPI) Orders() ([]core.Order, error) {
-	return m.mockRawClientAPI.Orders("")
-}
-func (m *mockClientAPI) Payments() ([]core.PaymentResponse, error) {
-	return m.mockRawClientAPI.Payments("")
 }
 func (m *mockClientAPI) Purchases() (core.PurchasesResult, error) {
 	return m.mockRawClientAPI.Purchases("")

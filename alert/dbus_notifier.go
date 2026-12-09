@@ -3,6 +3,7 @@ package alert
 
 import (
 	"fmt"
+	"slices"
 	"sync"
 
 	"github.com/NordSecurity/nordvpn-linux/internal"
@@ -40,12 +41,20 @@ type Notifier interface {
 	Close() error
 }
 
+// capabilityActions means the server can show buttons
+const capabilityActions = "actions"
+
+// DefaultActionKey fires when the user clicks the notification itself
+const DefaultActionKey = "default"
+
 type Alert struct {
 	Summary string
 	Body    string
-	Actions []Action
-	Urgency Urgency
-	OnShown OnShown
+	// BodyWithoutActions replaces Body when the server does not support buttons
+	BodyWithoutActions string
+	Actions            []Action
+	Urgency            Urgency
+	OnShown            OnShown
 }
 
 type OnShown func()
@@ -132,6 +141,10 @@ func (n *DbusNotifier) doNotify(alert Alert) bool {
 		return false
 	}
 
+	if alert.BodyWithoutActions != "" && !n.serverSupportsActions() {
+		alert.Body = alert.BodyWithoutActions
+	}
+
 	alertActions := make([]notify.Action, 0, len(alert.Actions))
 	for _, action := range alert.Actions {
 		alertActions = append(alertActions, notify.Action{Key: action.Key, Label: action.Label})
@@ -168,6 +181,17 @@ func (n *DbusNotifier) doNotify(alert Alert) bool {
 	}
 
 	return true
+}
+
+// serverSupportsActions assumes buttons are not supported if the query fails,
+// so BodyWithoutActions is used and the content is never hidden (e.g. a URL)
+func (n *DbusNotifier) serverSupportsActions() bool {
+	capabilities, err := n.notifier.GetCapabilities()
+	if err != nil {
+		log.Warnf("failed to get notification server capabilities: %v", err)
+		return false
+	}
+	return slices.Contains(capabilities, capabilityActions)
 }
 
 func (n *DbusNotifier) dispatchAction(action *notify.ActionInvokedSignal) {

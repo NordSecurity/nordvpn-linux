@@ -116,7 +116,6 @@ final class SearchableServersList extends StatelessWidget {
   }
 
   Widget _buildSearchableList(BuildContext context) {
-    final appTheme = context.appTheme;
     final hint = allowServerNameSearch
         ? t.ui.searchServersHint
         : t.ui.searchCountryAndCity;
@@ -136,7 +135,6 @@ final class SearchableServersList extends StatelessWidget {
       filter: (query, items) => (servers != null)
           ? _filterServers(query.toLowerCase(), servers!)
           : _filterServersList(query.toLowerCase(), serversList!),
-      searchBarSize: appTheme.body,
       noResultsFoundWidget: Center(child: _noResultsWidget(context)),
       showEmptyListAtStartup: servers == null,
     );

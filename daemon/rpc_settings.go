@@ -37,14 +37,12 @@ func (r *RPC) Settings(ctx context.Context, in *pb.Empty) (*pb.SettingsResponse,
 			cfg.AutoConnectData.City == "" &&
 			cfg.AutoConnectData.Group == config.ServerGroup_UNDEFINED
 		// TODO(LVPN-11319): remove ServerTag from config with v7
-		//nolint:staticcheck
-		if cfg.AutoConnect && cfg.AutoConnectData.ServerTag != "" && autoconnectParamsNotSet {
+		if cfg.AutoConnect && cfg.AutoConnectData.ServerTag != "" && autoconnectParamsNotSet { //nolint:staticcheck
 			// use group tag as a second parameter once it is implemented
 			parameters := serverpicker.GetServerParameters(
 				// TODO(LVPN-11319): remove ServerTag from config with v7
-				//nolint:staticcheck
-				cfg.AutoConnectData.ServerTag,
-				cfg.AutoConnectData.ServerTag,
+				cfg.AutoConnectData.ServerTag, //nolint:staticcheck
+				cfg.AutoConnectData.ServerTag, //nolint:staticcheck
 				r.dm.GetCountryData().Countries,
 			)
 			cfg.AutoConnectData.Country = parameters.Country

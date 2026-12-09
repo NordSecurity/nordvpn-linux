@@ -1,7 +1,7 @@
 import os
 
-import sh
 from lib import logging
+from lib.shell import sh_no_tty
 
 def collect():
     """Collect system information and return as multiline string."""
@@ -12,7 +12,7 @@ def collect():
     nameserver_info = os.popen("sudo cat /etc/resolv.conf").read() #sh.sudo.cat("/etc/resolv.conf")
 
     # without `ww` we cannot see full process lines, as it is cut off early
-    processes = sh.ps("-efww")
+    processes = sh_no_tty.ps("-efww")
 
     # If there are too many connections reduce to max 100000, otherwise logger will fail
     # TODO: LVPN-11148

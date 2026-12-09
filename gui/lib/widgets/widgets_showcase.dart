@@ -77,7 +77,7 @@ class _WidgetsShowcaseState extends ConsumerState<WidgetsShowcase> {
                     value: true,
                     text: "enabled, delayed",
                     onChanged: (_) async =>
-                        await Future.delayed(Duration(seconds: 3)),
+                        Future.delayed(Duration(seconds: 3)),
                   ),
                   const SizedBox(height: 10),
                   RadioButton(

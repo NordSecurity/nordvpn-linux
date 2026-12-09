@@ -3,7 +3,7 @@ import os
 import io
 import pexpect
 
-from . import UserConsentMode, logging, ssh, squash_whitespace, WE_VALUE_YOUR_PRIVACY_MSG, USER_CONSENT_PROMPT, CommandExecutor
+from . import CliToggle, UserConsentMode, logging, ssh, squash_whitespace, HELP_IMPROVE_NORDVPN_MSG, USER_CONSENT_PROMPT, CommandExecutor
 
 
 class Credentials:
@@ -53,10 +53,10 @@ def _analytics_value(mode: UserConsentMode) -> str:
         raise Exception("can't set analytics with undefined consent")
 
     if mode == UserConsentMode.ENABLED:
-        return "on"
+        return CliToggle.ON
 
     if mode == UserConsentMode.DISABLED:
-        return "off"
+        return CliToggle.OFF
 
     msg = f"not supported consent mode: {mode}"
     raise Exception(msg)
@@ -80,11 +80,11 @@ def get_new_output(buffer, old_output=""):
     return buffer.getvalue()[len(old_output):]
 
 
-def assert_prompt_present(output, message=WE_VALUE_YOUR_PRIVACY_MSG):
+def assert_prompt_present(output, message=HELP_IMPROVE_NORDVPN_MSG):
     """Asserts that the consent message is in the output."""
     assert message in squash_whitespace(output), f"Expected consent message not found. Actual output: {output}"
 
 
-def assert_prompt_absent(output, message=WE_VALUE_YOUR_PRIVACY_MSG):
+def assert_prompt_absent(output, message=HELP_IMPROVE_NORDVPN_MSG):
     """Asserts that the consent message is not in the output."""
     assert message not in squash_whitespace(output), f"Unexpected consent message found. Actual output: {output}"

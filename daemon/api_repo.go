@@ -18,7 +18,9 @@ type RepoAPI struct {
 	version     string
 	env         internal.Environment
 	packageType internal.PackageType
-	arch        string
+	buildArch   string
+	debArch     string
+	rpmArch     string
 	client      *http.Client
 	sync.Mutex
 }
@@ -29,29 +31,52 @@ type RepoAPIResponse struct {
 }
 
 func NewRepoAPI(
-	userAganet string,
+	userAgent string,
 	baseURL string,
 	version string,
 	env internal.Environment,
 	packageType internal.PackageType,
-	arch string,
+	buildArch string,
+	debArch string,
+	rpmArch string,
 	client *http.Client,
 ) *RepoAPI {
 	return &RepoAPI{
-		userAgent:   userAganet,
+		userAgent:   userAgent,
 		baseURL:     baseURL,
 		version:     version,
 		env:         env,
 		packageType: packageType,
-		arch:        arch,
+		buildArch:   buildArch,
+		debArch:     debArch,
+		rpmArch:     rpmArch,
 		client:      client,
 	}
 }
 
-func (api *RepoAPI) DebianFileList() ([]byte, error) {
+func (api *RepoAPI) Versions() ([]string, error) {
+	if api.packageType == internal.PackageTypeRpm {
+		data, err := api.rpmFileList()
+		if err != nil {
+			return nil, err
+		}
+		return ParseRpmVersions(data), nil
+	}
+	// deb is default, so for unknown package type we fallback to it
+	data, err := api.debianFileList()
+	if err != nil {
+		return nil, err
+	}
+	return ParseDebianVersions(data), nil
+}
+
+func (api *RepoAPI) debianFileList() ([]byte, error) {
+	if api.debArch == "" {
+		return nil, fmt.Errorf("deb repository architecture is not set for build architecture %q", api.buildArch)
+	}
 	repoType := core.RepoTypeProduction
 
-	resp, err := api.request(fmt.Sprintf(core.DebFileinfoURLFormat, repoType, api.arch))
+	resp, err := api.request(fmt.Sprintf(core.DebFileinfoURLFormat, repoType, api.debArch))
 	if err != nil {
 		return nil, fmt.Errorf("failed to fetch debian fileinfo: %w", err)
 	}
@@ -59,23 +84,13 @@ func (api *RepoAPI) DebianFileList() ([]byte, error) {
 	return resp.Body, nil
 }
 
-func (api *RepoAPI) RpmFileList() ([]byte, error) {
-	repoType := core.RepoTypeProduction
-	repoArch := "i386"
-	switch api.arch {
-	case "amd64":
-		repoArch = "x86_64"
-	case "arm64":
-		repoArch = "aarch64"
-	case "armel":
-		repoArch = "armv5f"
-	case "armhf":
-		repoArch = "armhfp"
-	default:
-		return nil, fmt.Errorf("unsupported architecture: %s", api.arch)
+func (api *RepoAPI) rpmFileList() ([]byte, error) {
+	if api.rpmArch == "" {
+		return nil, fmt.Errorf("rpm repository architecture is not set for build architecture %q", api.buildArch)
 	}
+	repoType := core.RepoTypeProduction
 
-	resp, err := api.request(fmt.Sprintf(core.RpmRepoMdURLFormat, repoType, repoArch, core.RpmRepoMdURL))
+	resp, err := api.request(fmt.Sprintf(core.RpmRepoMdURLFormat, repoType, api.rpmArch, core.RpmRepoMdURL))
 	if err != nil {
 		return nil, fmt.Errorf("failed to fetch repomd: %w", err)
 	}
@@ -83,7 +98,7 @@ func (api *RepoAPI) RpmFileList() ([]byte, error) {
 	filelistPattern := regexp.MustCompile(`/.*filelists\.xml\.gz`)
 	filepath := strings.TrimLeft(filelistPattern.FindString(string(resp.Body)), "/")
 
-	resp, err = api.request(fmt.Sprintf(core.RpmRepoMdURLFormat, repoType, repoArch, filepath))
+	resp, err = api.request(fmt.Sprintf(core.RpmRepoMdURLFormat, repoType, api.rpmArch, filepath))
 	if err != nil {
 		return nil, fmt.Errorf("failed to fetch rpm fileinfo: %w", err)
 	}

@@ -1,6 +1,7 @@
 package alert
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/NordSecurity/nordvpn-linux/test/category"
@@ -187,6 +188,65 @@ func TestDbusNotifierTransientHint(t *testing.T) {
 			} else {
 				assert.False(t, ok)
 			}
+		})
+	}
+}
+
+func TestDbusNotifierBodyWithoutActions(t *testing.T) {
+	category.Set(t, category.Unit)
+
+	tests := []struct {
+		name               string
+		bodyWithoutActions string
+		capabilities       []string
+		capabilitiesErr    error
+		wantBody           string
+	}{
+		{
+			name:               "server that shows actions gets the regular body",
+			bodyWithoutActions: "body with link",
+			capabilities:       []string{"body", "actions"},
+			wantBody:           "body",
+		},
+		{
+			name:               "server that can't show actions gets the body without actions",
+			bodyWithoutActions: "body with link",
+			capabilities:       []string{"body"},
+			wantBody:           "body with link",
+		},
+		{
+			name:               "unreadable capabilities get the body without actions",
+			bodyWithoutActions: "body with link",
+			capabilitiesErr:    errors.New("no reply"),
+			wantBody:           "body with link",
+		},
+		{
+			name:         "alert with no fallback body keeps its body",
+			capabilities: []string{"body"},
+			wantBody:     "body",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			upstream := &mocknotify.UpstreamNotifierMock{
+				Capabilities:    tt.capabilities,
+				CapabilitiesErr: tt.capabilitiesErr,
+			}
+			n := &DbusNotifier{
+				notifier: upstream,
+				actions:  make(map[AlertID]map[string]func()),
+				isActive: true,
+			}
+
+			n.Alert("body").
+				BodyWithoutActions(tt.bodyWithoutActions).
+				Action("open", "Open", func() {}).
+				Show()
+
+			require.Len(t, upstream.Sent, 1)
+			assert.Equal(t, tt.wantBody, upstream.Sent[0].Body)
+			require.Len(t, upstream.Sent[0].Actions, 1, "actions are always sent")
 		})
 	}
 }

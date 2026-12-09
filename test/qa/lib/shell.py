@@ -10,8 +10,9 @@ class ShWithoutTTY:
         return ShWithoutTTY(base=getattr(self.base, name), level=name)
 
     def __call__(self, *args, **kwargs):
-        # When the command is finally called, add _tty_out=False
+        # When the command is finally called, add _tty_out=False and _return_cmd=True
         kwargs["_tty_out"] = False
+        kwargs["_return_cmd"] = True
         return self.base(*args, **kwargs)
 
 sh_no_tty = ShWithoutTTY()

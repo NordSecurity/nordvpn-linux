@@ -2,7 +2,7 @@
 FROM ubuntu:22.04
 
 LABEL org.opencontainers.image.source="https://github.com/NordSecurity/nordvpn-linux"
-LABEL org.opencontainers.image.description="Builds the GUI. Must be build for arm64 and amd64. e.g. ./docker/generate_docker_image.sh ghcr.io/nordsecurity/nordvpn-linux/flutter 3.47.9-1.0.0 linux/amd64,linux/arm64 docker/flutter"
+LABEL org.opencontainers.image.description="Builds the GUI. Must be build for arm64 and amd64. e.g. ./docker/generate_docker_image.sh ghcr.io/nordsecurity/nordvpn-linux/flutter 3.47.9-1.0.1 linux/amd64,linux/arm64 docker/flutter"
 
 # this is needed for dpkg not to be interactive
 ARG DEBIAN_FRONTEND=noninteractive
@@ -10,21 +10,21 @@ ARG DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && \
     apt-get -y --no-install-recommends upgrade && \
     apt-get -y --no-install-recommends install \
-        bash \
-        ca-certificates \
-        clang \
-        cmake \
-        git \
-        libgtk-3-dev \
-        ninja-build \
-        pkg-config \
-        sudo \
-        unzip \
-        curl \
-        xvfb \
-        xz-utils \
-        python3 \
-        file && \
+    bash \
+    ca-certificates \
+    clang \
+    cmake \
+    git \
+    libgtk-3-dev \
+    ninja-build \
+    pkg-config \
+    sudo \
+    unzip \
+    curl \
+    xvfb \
+    xz-utils \
+    python3 \
+    file && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/*
 
@@ -51,7 +51,10 @@ RUN git clone https://github.com/flutter/flutter.git && \
     git checkout -f tags/${FLUTTER_VERSION}
 
 RUN flutter config --no-enable-android --no-enable-windows-desktop --no-enable-macos-desktop --no-enable-ios --no-enable-fuchsia --no-enable-swift-package-manager
-RUN rm -rf flutter/dev flutter/docs flutter/examples flutter/.github flutter/.vscode flutter/.idea && \
+
+# flutter/examples and /dev are needed for `flutter analyze` to work
+RUN rm -rf flutter/docs flutter/examples flutter/.github flutter/.vscode flutter/.idea && \
+    mkdir flutter/docs flutter/examples && \ 
     rm -rf ${HOME}/flutter/bin/cache/artifacts/engine/android-* && \
-    cd ~ && flutter create tst_build && cd tst_build && flutter build linux && cd .. && rm -fr tst_build && \
+    cd ~ && flutter create tst_build && cd tst_build && flutter build linux && flutter analyze && cd .. && rm -fr tst_build && \
     flutter doctor -v

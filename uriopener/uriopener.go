@@ -1,4 +1,4 @@
-package tray
+package uriopener
 
 import (
 	"context"
@@ -12,8 +12,8 @@ import (
 
 const dbusCallTimeout = 3 * time.Second
 
-// OpenURI opens uri via the desktop portal, falling back to xdg-open if the portal call fails
-func OpenURI(uri string) error {
+// Open opens uri via the desktop portal, falling back to xdg-open if the portal call fails
+func Open(uri string) error {
 	portalErr := openURIViaPortal(uri)
 	if portalErr == nil {
 		return nil

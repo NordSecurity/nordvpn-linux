@@ -66,3 +66,23 @@ func (s *Subscriber) response(respCode uint32) error {
 	}
 	return fmt.Errorf("moose: response code: %d", respCode)
 }
+
+type AccError struct {
+	errs []error
+}
+
+func (e *AccError) Add(step string, err error) {
+	if err != nil {
+		e.errs = append(e.errs, fmt.Errorf("%s, %w", step, err))
+	}
+}
+
+func (e *AccError) AddWithoutMessage(err error) {
+	if err != nil {
+		e.errs = append(e.errs, err)
+	}
+}
+
+func (e *AccError) Err() error {
+	return errors.Join(e.errs...)
+}

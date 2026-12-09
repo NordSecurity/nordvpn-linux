@@ -83,7 +83,7 @@ class _MainConsentDialogState extends State<MainConsentDialog> {
           flex: 13, // fix to give more space for this button to fit in one line
           child: LoadingOutlinedButton(
             controller: _essentialsBtnCtrl,
-            onPressed: () async => await _submit(widget.onAcceptNonEssentials, [
+            onPressed: () async => _submit(widget.onAcceptNonEssentials, [
               _acceptAllBtnCtrl,
               _customizeBtnCtrl,
             ]),
@@ -96,7 +96,7 @@ class _MainConsentDialogState extends State<MainConsentDialog> {
           child: LoadingElevatedButton(
             controller: _acceptAllBtnCtrl,
             displayModeOnLoading: DisplayModeOnLoading.both,
-            onPressed: () async => await _submit(widget.onAccept, [
+            onPressed: () async => _submit(widget.onAccept, [
               _essentialsBtnCtrl,
               _customizeBtnCtrl,
             ]),

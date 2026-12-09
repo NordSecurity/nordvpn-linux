@@ -65,9 +65,7 @@ dev_dependencies:
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
-
   build_runner: ^2.4.15
-  custom_lint:
   riverpod_generator: ^4.0.0+1
   riverpod_lint: ^3.0.0
   theme_tailor: ^3.0.3

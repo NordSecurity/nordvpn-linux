@@ -22,6 +22,7 @@ func newConfig(machineIDGetter MachineIDGetter) *Config {
 		UsersData:        &UsersData{NotifyOff: UidBoolMap{}, TrayOff: UidBoolMap{}},
 		TokensData:       map[int64]TokenData{},
 		AnalyticsConsent: ConsentUndefined,
+		AutoConnectData:  AutoConnectData{PostquantumVpn: true},
 	}
 }
 

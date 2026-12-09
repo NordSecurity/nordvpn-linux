@@ -1,4 +1,3 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nordvpn/grpc/grpc_service.dart';
 import 'package:nordvpn/grpc/uievent_reporter.dart';
 import 'package:nordvpn/pb/daemon/service.pbgrpc.dart';

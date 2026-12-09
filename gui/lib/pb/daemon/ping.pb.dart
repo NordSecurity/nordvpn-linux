@@ -24,6 +24,7 @@ class PingResponse extends $pb.GeneratedMessage {
     $fixnum.Int64? minor,
     $fixnum.Int64? patch,
     $core.String? metadata,
+    $core.String? latestVersion,
   }) {
     final result = create();
     if (type != null) result.type = type;
@@ -31,6 +32,7 @@ class PingResponse extends $pb.GeneratedMessage {
     if (minor != null) result.minor = minor;
     if (patch != null) result.patch = patch;
     if (metadata != null) result.metadata = metadata;
+    if (latestVersion != null) result.latestVersion = latestVersion;
     return result;
   }
 
@@ -52,6 +54,7 @@ class PingResponse extends $pb.GeneratedMessage {
     ..aInt64(3, _omitFieldNames ? '' : 'minor')
     ..aInt64(4, _omitFieldNames ? '' : 'patch')
     ..aOS(5, _omitFieldNames ? '' : 'metadata')
+    ..aOS(6, _omitFieldNames ? '' : 'latestVersion')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -117,6 +120,15 @@ class PingResponse extends $pb.GeneratedMessage {
   $core.bool hasMetadata() => $_has(4);
   @$pb.TagNumber(5)
   void clearMetadata() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.String get latestVersion => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set latestVersion($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasLatestVersion() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearLatestVersion() => $_clearField(6);
 }
 
 const $core.bool _omitFieldNames =

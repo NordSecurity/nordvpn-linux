@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	_ "embed"
 	"encoding/json"
 	"fmt"
 	"go/build"
@@ -21,15 +22,14 @@ import (
 
 const (
 	registryPrefix         = "ghcr.io/nordsecurity/nordvpn-linux/"
-	imageBuilder           = registryPrefix + "builder:1.4.8"
-	imageGUIFlutter        = registryPrefix + "flutter:3.47.9-1.0.0"
-	imagePackager          = registryPrefix + "packager:1.3.7"
+	imageBuilder           = registryPrefix + "builder:1.5.0"
+	imageGUIFlutter        = registryPrefix + "flutter:3.47.9-1.0.1"
 	imageDepender          = registryPrefix + "depender:1.4.6"
 	imageSnapPackager      = registryPrefix + "snaper:1.2.2"
 	imageProtobufGenerator = registryPrefix + "generator:1.5.4"
 	imageScanner           = registryPrefix + "scanner:1.1.0"
-	imageTester            = registryPrefix + "tester:1.6.5"
-	imageQAPeer            = registryPrefix + "qa-peer:1.0.5"
+	imageTester            = registryPrefix + "tester:1.7.1"
+	imageQAPeer            = registryPrefix + "qa-peer:1.0.6"
 	imageRuster            = registryPrefix + "ruster:1.4.2"
 	imageCodeQL            = registryPrefix + "codeql:1.0.1"
 
@@ -81,8 +81,28 @@ type Test mg.Namespace
 // View is used for viewing information about the project.
 type View mg.Namespace
 
-// installHookIfNordsec installs git-secrets hook if git user belongs to Nord Security.
+//go:embed pre-commit.sh
+var preCommitHook []byte
+
+// installHookIfNordsec installs git-secrets and golangci-lint pre-commit hooks if git user belongs to Nord Security.
 func installHookIfNordsec() error {
+	nordsec, err := isNordsecUser()
+	if err != nil {
+		return err
+	}
+	if !nordsec {
+		return nil
+	}
+
+	if err := installGitSecrets(); err != nil {
+		return err
+	}
+
+	return installPreCommitHook()
+}
+
+// isNordsecUser check if git user is from nord security org
+func isNordsecUser() (bool, error) {
 	output, err := exec.Command("git", "config", "--get", "user.email").CombinedOutput()
 	if err != nil {
 		if werr, ok := err.(*exec.ExitError); ok {
@@ -90,21 +110,21 @@ func installHookIfNordsec() error {
 			// Exit code 128 is returned when git repo is inaccessible (e.g., worktree with unavailable parent).
 			// In these cases we skip the validation to allow builds without full git environment.
 			if werr.ExitCode() != 1 && werr.ExitCode() != 128 {
-				return fmt.Errorf("getting user.email from git config: %w", err)
+				return false, fmt.Errorf("getting user.email from git config: %w", err)
 			}
 		} else {
-			return fmt.Errorf("unknown error when getting user.email from git config: %w", err)
+			return false, fmt.Errorf("unknown error when getting user.email from git config: %w", err)
 		}
 
 		fmt.Println("Warning: git user.email is not configured or git repo is inaccessible.")
-		return nil
+		return false, nil
 	}
 
-	if !strings.Contains(string(output), "nordsec") {
-		return nil
-	}
+	return strings.Contains(string(output), "nordsec"), nil
+}
 
-	output, err = exec.Command("git", "secrets", "--list").CombinedOutput()
+func installGitSecrets() error {
+	output, err := exec.Command("git", "secrets", "--list").CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("fetching git-secrets providers: %w", err)
 	}
@@ -117,15 +137,17 @@ func installHookIfNordsec() error {
 		return fmt.Errorf("installing git-secrets hook: %w", err)
 	}
 
+	return nil
+}
+
+func installPreCommitHook() error {
 	hookPath, err := exec.Command("git", "rev-parse", "--git-path", "hooks/pre-commit").Output()
 	if err != nil {
 		return fmt.Errorf("resolving pre-commit hook path: %w", err)
 	}
 
-	const preCommitHook = `#!/usr/bin/env bash
-git secrets --scan --cached -- app
-`
-	if err := internal.FileWrite(strings.TrimSpace(string(hookPath)), []byte(preCommitHook), internal.PermUserRWXGroupRXOthersRX); err != nil {
+	err = internal.FileWrite(strings.TrimSpace(string(hookPath)), preCommitHook, internal.PermUserRWXGroupRXOthersRX)
+	if err != nil {
 		return fmt.Errorf("overwriting pre-commit hook: %w", err)
 	}
 
@@ -424,7 +446,7 @@ func buildPackageDocker(ctx context.Context, packageType string, buildFlags stri
 		return RunDocker(
 			ctx,
 			env,
-			imagePackager,
+			imageBuilder,
 			[]string{scriptPathPrefix + "/ci/nfpm/build_packages_resources.sh", packageType},
 			env["WORKDIR"],
 		)
@@ -923,6 +945,11 @@ func qaSnap(_ context.Context, testGroup, testPattern string) error {
 
 // Performs linter check against Go codebase
 func (Test) Lint() error {
+	golangciLintPath, err := ensureGolangciLint()
+	if err != nil {
+		return err
+	}
+
 	mod, err := sh.Output("go", "list", "-m")
 	if err != nil {
 		return fmt.Errorf("getting module path: %w", err)
@@ -950,7 +977,7 @@ func (Test) Lint() error {
 	}
 
 	args := append([]string{"run", "-v", "--config=.golangci-lint.yml"}, pkgs...)
-	return sh.RunV("golangci-lint", args...)
+	return sh.RunV(golangciLintPath, args...)
 }
 
 // Binaries to their respective locations and restart

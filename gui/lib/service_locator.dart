@@ -39,7 +39,7 @@ Future<void> initServiceLocator() async {
   );
   sl.registerSingleton(
     createNewChannel(),
-    dispose: (channel) async => await channel.terminate(),
+    dispose: (channel) async => channel.terminate(),
   );
   sl.registerSingleton(ErrorHandlingInterceptor());
 }

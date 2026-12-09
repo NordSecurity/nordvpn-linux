@@ -33,7 +33,7 @@ final class LoginStatusProvider
   LoginStatus create() => LoginStatus();
 }
 
-String _$loginStatusHash() => r'fcff9881b817d1b4c112855266ba9a75e939b05c';
+String _$loginStatusHash() => r'37651e740e39e8c81d6f92053960520a058dc9da';
 
 abstract class _$LoginStatus extends $AsyncNotifier<bool> {
   FutureOr<bool> build();

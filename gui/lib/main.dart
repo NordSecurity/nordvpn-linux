@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -49,16 +51,18 @@ Future<void> resizeMainWindow() async {
       size: windowDefaultSize * textScaleFactor,
       minimumSize: windowMinSize * textScaleFactor,
     );
-    windowManager.waitUntilReadyToShow(windowOptions, () async {
-      await windowManager.show();
-      await windowManager.focus();
-      // Hackish fix to set minimum window size.
-      // First setMinimumSize is not working, but works calling with delay.
-      // Sometimes works also without delayed future. to be sure call with delay.
-      Future.delayed(Duration(microseconds: 0), () async {
-        await windowManager.setMinimumSize(windowMinSize * textScaleFactor);
-      });
-    });
+    unawaited(
+      windowManager.waitUntilReadyToShow(windowOptions, () async {
+        await windowManager.show();
+        await windowManager.focus();
+        // Hackish fix to set minimum window size.
+        // First setMinimumSize is not working, but works calling with delay.
+        // Sometimes works also without delayed future. to be sure call with delay.
+        Future.delayed(Duration(microseconds: 0), () async {
+          await windowManager.setMinimumSize(windowMinSize * textScaleFactor);
+        });
+      }),
+    );
   }
 }
 
@@ -78,7 +82,7 @@ final class _NordVpnAppState extends ConsumerState<NordVpnApp> {
   void initState() {
     super.initState();
     if (useMockDaemon) {
-      GrpcServer().start();
+      unawaited(GrpcServer().start());
     }
   }
 
@@ -112,7 +116,7 @@ final class _NordVpnAppState extends ConsumerState<NordVpnApp> {
   void dispose() {
     super.dispose();
     if (useMockDaemon) {
-      GrpcServer().stop();
+      unawaited(GrpcServer().stop());
     }
   }
 }

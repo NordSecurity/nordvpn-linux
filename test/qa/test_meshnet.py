@@ -4,7 +4,7 @@ import pytest
 import sh
 
 import lib
-from lib import capture_utils, daemon, fileshare, logging, login, meshnet, network, settings, ssh
+from lib import capture_utils, daemon, fileshare, logging, login, meshnet, network, settings, ssh, CliToggle
 from lib.shell import sh_no_tty
 
 ssh_client = ssh.Ssh("qa-peer", "root", "root")
@@ -67,7 +67,7 @@ def test_mesh_removed_machine_by_other():
     except Exception as e:  # noqa: BLE001
         assert "Meshnet is not enabled." in str(e), "Should show meshnet disabled error after machine removal"
 
-    sh_no_tty.nordvpn.set.meshnet.on()  # enable back on for other tests
+    sh_no_tty.nordvpn.set.meshnet(CliToggle.ON)  # enable back on for other tests
     meshnet.add_peer(ssh_client)
 
 
@@ -169,7 +169,7 @@ def test_peer_unreachable_after_remove():
 def test_account_switch():
     sh_no_tty.nordvpn.logout()
     login.login_as("qa-peer")
-    sh_no_tty.nordvpn.set.mesh.on()  # expecting failure here
+    sh_no_tty.nordvpn.set.mesh(CliToggle.ON)  # expecting failure here
 
 
 @pytest.mark.xfail(condition=meshnet.is_meshnet_test_disabled_from_run(), reason="Run only in nightly")
@@ -180,7 +180,7 @@ def test_set_meshnet_on_when_logged_out(meshnet_allias):
     assert not settings.is_meshnet_enabled(), "Meshnet should be disabled after logout"
 
     with pytest.raises(sh.ErrorReturnCode_1) as ex:
-            sh_no_tty.nordvpn.set(meshnet_allias, "on")
+            sh_no_tty.nordvpn.set(meshnet_allias, CliToggle.ON)
 
     assert "You're not logged in." in ex.value.stdout.decode("utf-8"), "Should show not logged in error"
 
@@ -193,7 +193,7 @@ def test_set_meshnet_off_when_logged_out(meshnet_allias):
     assert not settings.is_meshnet_enabled(), "Meshnet should be disabled after logout"
 
     with pytest.raises(sh.ErrorReturnCode_1) as ex:
-        sh_no_tty.nordvpn.set(meshnet_allias, "off")
+        sh_no_tty.nordvpn.set(meshnet_allias, CliToggle.OFF)
 
     # TODO: LVPN-4590
     assert "Meshnet is already disabled." in ex.value.stdout.decode("utf-8"), "Should show not logged in error"
@@ -203,10 +203,10 @@ def test_set_meshnet_off_when_logged_out(meshnet_allias):
 @pytest.mark.parametrize("meshnet_allias", meshnet.MESHNET_ALIAS)
 def test_set_meshnet_off_on(meshnet_allias):
 
-    assert "Meshnet is set to 'disabled' successfully." in sh_no_tty.nordvpn.set(meshnet_allias, "off"), "Should show meshnet disabled message"
+    assert "Meshnet is set to 'disabled' successfully." in sh_no_tty.nordvpn.set(meshnet_allias, CliToggle.OFF), "Should show meshnet disabled message"
     assert not settings.is_meshnet_enabled(), "Meshnet should be disabled"
 
-    assert "Meshnet is set to 'enabled' successfully." in sh_no_tty.nordvpn.set(meshnet_allias, "on"), "Should show meshnet enabled message"
+    assert "Meshnet is set to 'enabled' successfully." in sh_no_tty.nordvpn.set(meshnet_allias, CliToggle.ON), "Should show meshnet enabled message"
     assert settings.is_meshnet_enabled(), "Meshnet should be enabled"
 
 
@@ -215,7 +215,7 @@ def test_set_meshnet_off_on(meshnet_allias):
 def test_set_meshnet_on_repeated(meshnet_allias):
 
     with pytest.raises(sh.ErrorReturnCode_1) as ex:
-            sh_no_tty.nordvpn.set(meshnet_allias, "on")
+            sh_no_tty.nordvpn.set(meshnet_allias, CliToggle.ON)
 
     assert "Meshnet is already enabled." in ex.value.stdout.decode("utf-8"), "Should show already enabled error"
 
@@ -224,10 +224,10 @@ def test_set_meshnet_on_repeated(meshnet_allias):
 @pytest.mark.parametrize("meshnet_allias", meshnet.MESHNET_ALIAS)
 def test_set_meshnet_off_repeated(meshnet_allias):
 
-    sh_no_tty.nordvpn.set(meshnet_allias, "off")
+    sh_no_tty.nordvpn.set(meshnet_allias, CliToggle.OFF)
 
     with pytest.raises(sh.ErrorReturnCode_1) as ex:
-            sh_no_tty.nordvpn.set(meshnet_allias, "off")
+            sh_no_tty.nordvpn.set(meshnet_allias, CliToggle.OFF)
 
     assert "Meshnet is already disabled." in ex.value.stdout.decode("utf-8"), "Should show already disabled error"
 
@@ -294,7 +294,7 @@ def test_direct_connection_rtt_and_loss():
             pass
 
         # RTT & loss
-        ping_output = sh.ping("-c", "20", peer_hostname)
+        ping_output = sh_no_tty.ping("-c", "20", peer_hostname)
         assert get_average_rtt(ping_output) <= meshnet.TELIO_EXPECTED_RTT, "Average RTT should be within expected threshold"
         assert get_loss(ping_output) <= meshnet.TELIO_EXPECTED_PACKET_LOSS, "Packet loss should be within expected threshold"
 
@@ -330,18 +330,18 @@ def test_login_mesh_on_set_defaults_mesh_on_sequence():
 
     assert "Account information" in sh_no_tty.nordvpn.account(), "Should show account information after login"
     assert settings.is_meshnet_enabled(), "Meshnet should be enabled after login"
-    assert settings.MSG_SET_DEFAULTS in sh_no_tty.nordvpn.set.defaults(), "Should show defaults set message"
+    assert settings.MSG_SET_DEFAULTS in lib.set_defaults_wrapped(), "Should show defaults set message"
 
     assert not settings.is_meshnet_enabled(), "Meshnet should be disabled after set defaults"
 
     assert "Account information" in sh_no_tty.nordvpn.account(), "Should show account information"
 
     with pytest.raises(sh.ErrorReturnCode_1):
-        sh.nordvpn.mesh.peer.list()
+        sh_no_tty.nordvpn.mesh.peer.list()
 
-    assert "nordlynx" not in sh.ip.a()
+    assert "nordlynx" not in sh_no_tty.ip.a()
 
-    assert "Meshnet is set to 'enabled' successfully." in sh_no_tty.nordvpn.set.meshnet.on(), "Should show meshnet enabled message"
+    assert "Meshnet is set to 'enabled' successfully." in sh_no_tty.nordvpn.set.meshnet(CliToggle.ON), "Should show meshnet enabled message"
 
     assert settings.is_meshnet_enabled(), "Meshnet should be enabled after setting on"
 
@@ -352,7 +352,7 @@ def test_login_mesh_on_set_defaults_logout_login_mesh_on():
 
     assert "Account information" in sh_no_tty.nordvpn.account(), "Should show account information after login"
     assert settings.is_meshnet_enabled(), "Meshnet should be enabled after login"
-    assert settings.MSG_SET_DEFAULTS in sh_no_tty.nordvpn.set.defaults("--logout"), "Should show defaults set message"
+    assert settings.MSG_SET_DEFAULTS in lib.set_defaults_wrapped("--logout"), "Should show defaults set message"
 
     assert not settings.is_meshnet_enabled(), "Meshnet should be disabled after set defaults"
 
@@ -364,6 +364,6 @@ def test_login_mesh_on_set_defaults_logout_login_mesh_on():
 
     assert "Account information" in sh_no_tty.nordvpn.account(), "Should show account information after login"
 
-    assert "Meshnet is set to 'enabled' successfully." in sh_no_tty.nordvpn.set.meshnet.on(), "Should show meshnet enabled message"
+    assert "Meshnet is set to 'enabled' successfully." in sh_no_tty.nordvpn.set.meshnet(CliToggle.ON), "Should show meshnet enabled message"
 
     assert settings.is_meshnet_enabled(), "Meshnet should be enabled after setting on"

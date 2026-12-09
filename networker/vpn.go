@@ -4,12 +4,22 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/netip"
 	"time"
 
 	"github.com/NordSecurity/nordvpn-linux/daemon/vpn"
 	"github.com/NordSecurity/nordvpn-linux/log"
 	"github.com/NordSecurity/nordvpn-linux/mapset"
+)
+
+// tunnelsConfiguration tells which tunnels handle the network changes
+type tunnelsConfiguration int
+
+const (
+	noTunnels tunnelsConfiguration = iota
+	vpnTunnelOnly
+	meshTunnelOnly
+	separateTunnels
+	sharedTunnel
 )
 
 // IsVPNActive returns true when connection to VPN server is established.
@@ -32,149 +42,172 @@ func (netw *Combined) IsMeshnetActive() bool {
 	return netw.isMeshnetSet
 }
 
-func (netw *Combined) handleNetworkChanged() error {
-	if netw.isMeshnetSet {
-		log.Info("handle network changes for meshnet")
-		if err := netw.mesh.NetworkChanged(); err != nil {
-			return err
-		}
-	}
-
-	if netw.isVpnSet {
-		// for Nordlynx VPN + Meshnet NetworkChanged was already executed, so skip
-		vpn, ok := netw.mesh.(vpn.VPN)
-		if netw.isMeshnetSet && ok && vpn == netw.vpnet {
-			log.Info("skip network changed for VPN, already executed for meshnet")
-		} else {
-			log.Info("handle network changes for VPN")
-
-			if err := netw.vpnet.NetworkChanged(); err != nil {
-				return err
-			}
-		}
-		if err := netw.fixForLinuxMint20(); err != nil {
-			return err
-		}
-
-		// at network changes, even if the same interfaces still exist in the system,
-		// the routes might not be configured anymore, because the OS will delete them when interfaces are gone.
-		// Reset the allow list to be sure that allowed routes still work.
-		if err := netw.resetAllowlist(); err != nil {
-			return err
-		}
-	}
-
-	return nil
-}
-
-// during network changes in Linux Mint 20.03, systemd removes the tunnel interface from DNS resolver.
-func (netw *Combined) fixForLinuxMint20() error {
-	if err := netw.setDNS(netw.lastNameservers); err != nil {
-		return err
-	}
-	// It needs to be set with delay to be sure systemd finishes its internal setup at network changes,
-	// otherwise systemd will remove again the tunnel from DNS resolver.
-	// In this way nordvpn will be the last changing the DNS resolvers list.
-	time.Sleep(1 * time.Second)
-	if err := netw.setDNS(netw.lastNameservers); err != nil {
-		return err
-	}
-	return nil
-}
-
 // refreshVPN will handle network changes
 // 1. try to let each VPN implementation to handle, if the system interfaces didn't change
-// 2. fully re-creates the VPN tunnel but keeps the firewall rules
+// 2. re-creates only what failed to handle it: the VPN tunnel is restarted keeping
+// the network configuration, meshnet is set up again
 // Thread unsafe.
-func (netw *Combined) refreshVPN(ctx context.Context) (err error) {
-	isVPNStarted := netw.isVpnSet
-	isMeshStarted := netw.isMeshnetSet
-
-	if !isVPNStarted && !isMeshStarted {
+func (netw *Combined) refreshVPN(ctx context.Context) error {
+	if !netw.isVpnSet && !netw.isMeshnetSet {
 		return nil
 	}
 
+	currentIfaces := netw.devices(mapset.NewSet(netw.tunnelName()))
+	log.Info("old vs current interfaces:", netw.interfaces, "->", currentIfaces)
+	netw.interfaces = currentIfaces
+
+	vpnErr, meshErr := netw.handleNetworkChanged()
+	if vpnErr == nil && meshErr == nil {
+		return nil
+	}
+	log.Error("failed to handle network changes, reinit the tunnel", errors.Join(vpnErr, meshErr))
+
+	internalKS := netw.isVpnSet && netw.KillSwitchState != enabledByUser
+	if internalKS {
+		if err := netw.internallyEnabledKillSwitch(); err != nil {
+			return fmt.Errorf("setting killswitch: %w", err)
+		}
+	}
+
+	if meshErr != nil && netw.isVPNShared() {
+		vpnErr, meshErr = netw.recreateSharedTunnel(ctx)
+	} else {
+		// VPN goes first, so meshnet is set up for the final VPN state
+		if vpnErr != nil {
+			vpnErr = netw.reconnectVPN(ctx)
+		}
+
+		if meshErr != nil {
+			meshErr = netw.recreateMesh()
+		}
+	}
+
+	if internalKS {
+		// decided by the VPN state, a failed allowlist reset still leaves the VPN up
+		if netw.isVpnSet && netw.isConnectedToVPN() {
+			vpnErr = errors.Join(vpnErr, netw.unsetKillSwitch())
+		} else {
+			log.Error("keeping killswitch, VPN failed to reconnect in background:", errors.Join(vpnErr, meshErr))
+		}
+	}
+
+	return errors.Join(vpnErr, meshErr)
+}
+
+func (netw *Combined) tunnelName() string {
 	tunnelName := ""
 	if netw.vpnet != nil && netw.vpnet.Tun() != nil {
 		tunnelName = netw.vpnet.Tun().Interface().Name
 	}
-	newInterfaces := netw.devices(mapset.NewSet(tunnelName))
-	newInterfaceDetected := !newInterfaces.IsSubset(netw.interfaces)
-	log.Info("refresh VPN, new interface detected[]:",
-		newInterfaceDetected,
-		netw.interfaces, "->", newInterfaces)
+	return tunnelName
+}
 
-	if err := netw.handleNetworkChanged(); err == nil {
-		return nil
-	} else {
-		log.Error("failed to handle network changes, reinit the tunnel", err)
+func (netw *Combined) handleNetworkChanged() (vpnErr, meshErr error) {
+	switch netw.determineNetworkConfiguration() {
+	case noTunnels:
+		return nil, nil
+	case meshTunnelOnly:
+		return nil, netw.mesh.NetworkChanged()
+	case vpnTunnelOnly:
+		vpnErr = netw.vpnet.NetworkChanged()
+	case separateTunnels:
+		meshErr = netw.mesh.NetworkChanged()
+		vpnErr = netw.vpnet.NetworkChanged()
+	case sharedTunnel:
+		meshErr = netw.mesh.NetworkChanged()
+		// the VPN fails together with the shared tunnel
+		vpnErr = meshErr
 	}
 
-	netw.interfaces = newInterfaces
+	if vpnErr == nil {
+		vpnErr = netw.resetAllowlist()
+	}
+	return vpnErr, meshErr
+}
 
-	var ip netip.Addr
-	var vpnErr, meshErr error
-	defer func() { err = errors.Join(vpnErr, meshErr) }()
-
-	if isVPNStarted {
-		if netw.KillSwitchState != enabledByUser {
-			if err := netw.internallyEnabledKillSwitch(); err != nil {
-				return fmt.Errorf("setting killswitch: %w", err)
-			}
-			defer func() {
-				if vpnErr == nil {
-					vpnErr = netw.unsetKillSwitch()
-				} else {
-					log.Info("keeping killswitch, VPN failed to reconnect in background:", vpnErr)
-				}
-			}()
-		}
-
-		if netw.vpnet.Tun() != nil {
-			if tunnelIP, ok := netw.vpnet.Tun().IP(); ok {
-				ip = tunnelIP
-			}
-		}
-
-		if vpnErr = netw.stop(); vpnErr != nil {
-			vpnErr = fmt.Errorf("stopping networker: %w", vpnErr)
-			return
-		}
+func (netw *Combined) determineNetworkConfiguration() tunnelsConfiguration {
+	if !netw.isVpnSet && !netw.isMeshnetSet {
+		return noTunnels
 	}
 
-	if isMeshStarted {
-		if netw.mesh.Tun() != nil {
-			if meshIP, ok := netw.mesh.Tun().IP(); ok {
-				ip = meshIP
-			}
-		}
-
-		// Don't return on mesh errors yet, still have to try to start VPN
-		meshErr = netw.unSetMesh()
-		if meshErr != nil {
-			meshErr = fmt.Errorf("unsetting mesh: %w", meshErr)
-		} else {
-			meshErr = netw.setMesh(netw.cfg, ip, netw.lastPrivateKey)
-			if meshErr != nil {
-				meshErr = fmt.Errorf("setting mesh: %w", meshErr)
-			}
-		}
+	if !netw.isVpnSet && netw.isMeshnetSet {
+		return meshTunnelOnly
 	}
 
-	if isVPNStarted {
-		if vpnErr = netw.start(
-			ctx,
-			netw.lastCreds,
-			netw.lastServer,
-			netw.allowlist,
-			netw.lastNameservers,
-		); vpnErr != nil {
-			vpnErr = fmt.Errorf("starting networker: %w", vpnErr)
-			return
-		}
+	if netw.isVpnSet && !netw.isMeshnetSet {
+		return vpnTunnelOnly
 	}
 
+	if netw.meshSharesVPNTunnel() {
+		return sharedTunnel
+	}
+
+	return separateTunnels
+}
+
+func (netw *Combined) isVPNShared() bool {
+	if netw.isVpnSet {
+		return netw.isMeshnetSet && netw.meshSharesVPNTunnel()
+	}
+	return false
+}
+
+func (netw *Combined) meshSharesVPNTunnel() bool {
+	vpn, ok := netw.mesh.(vpn.VPN)
+	return ok && vpn == netw.vpnet
+}
+
+func (netw *Combined) reconnectVPN(ctx context.Context) error {
+	if err := netw.restart(
+		ctx,
+		netw.lastCreds,
+		netw.lastServer,
+		netw.lastNameservers,
+		func(time.Time, error) {},
+	); err != nil {
+		return fmt.Errorf("restarting vpn: %w", err)
+	}
+
+	// restart keeps the routing rules, but the OS might have deleted the routes together with the old interfaces
+	if err := netw.resetAllowlist(); err != nil {
+		return fmt.Errorf("resetting allowlist after vpn restart: %w", err)
+	}
 	return nil
+}
+
+func (netw *Combined) recreateMesh() error {
+	if err := netw.unSetMesh(); err != nil {
+		return fmt.Errorf("unsetting mesh: %w", err)
+	}
+
+	//nolint:staticcheck
+	meshIP := netw.cfg.Machine.Address
+	if err := netw.setMesh(netw.cfg, meshIP, netw.lastPrivateKey); err != nil {
+		return fmt.Errorf("setting mesh: %w", err)
+	}
+	return nil
+}
+
+// recreateSharedTunnel fully re-creates VPN and meshnet sharing the tunnel. The VPN is started
+// last, so failing meshnet can't close it, and the tunnel is reconnected only once.
+// Thread unsafe.
+func (netw *Combined) recreateSharedTunnel(ctx context.Context) (vpnErr, meshErr error) {
+	if err := netw.stop(); err != nil {
+		return fmt.Errorf("stopping vpn: %w", err), nil
+	}
+
+	meshErr = netw.recreateMesh()
+
+	if err := netw.start(
+		ctx,
+		netw.lastCreds,
+		netw.lastServer,
+		netw.allowlist,
+		netw.lastNameservers,
+	); err != nil {
+		vpnErr = fmt.Errorf("starting vpn: %w", err)
+	}
+	return vpnErr, meshErr
 }
 
 // Thread unsafe.

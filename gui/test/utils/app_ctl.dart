@@ -130,12 +130,12 @@ final class AppCtl {
   }
 
   Future<void> setRealTimeProtection(bool enabled) async {
-    await appSettings.setSettings(realTimeProtection: enabled);
+    await appSettings.updateSettings(realTimeProtection: enabled);
     await refreshAppState();
   }
 
   Future<void> setVpnProtocol(VPNProtocol vpnProtocol) async {
-    await appSettings.setSettings(vpnProtocol: vpnProtocol);
+    await appSettings.updateSettings(vpnProtocol: vpnProtocol);
     await refreshAppState();
   }
 
@@ -178,7 +178,9 @@ final class AppCtl {
   }
 
   Future<VpnScreenHandle> goToVpnScreen({AccountResponse? account}) async {
-    await logIn(account: account);
+    if (!await appAccount.isLoggedIn()) {
+      await logIn(account: account);
+    }
     await goTo(AppRoute.vpn).waitForUiUpdates();
     final vpnScreenHandle = VpnScreenHandle(this);
     await vpnScreenHandle.waitUntilFound(vpnStatusCard());
@@ -195,10 +197,10 @@ final class AppCtl {
     return accountScreenHandle;
   }
 
-  Future<ConnectionSettingsScreenHandle> goToConnectionSettingsScreen({
-    AccountResponse? account,
-  }) async {
-    await logIn(account: account);
+  Future<ConnectionSettingsScreenHandle> goToConnectionSettingsScreen() async {
+    if (!await appAccount.isLoggedIn()) {
+      await logIn();
+    }
     await goTo(AppRoute.settingsVpnConnection).waitForUiUpdates();
     final handle = ConnectionSettingsScreenHandle(this);
     await handle.waitUntilFound(vpnConnectionBreadcrumb());

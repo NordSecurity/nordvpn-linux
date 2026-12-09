@@ -32,6 +32,7 @@ import (
 	"github.com/NordSecurity/nordvpn-linux/auth"
 	"github.com/NordSecurity/nordvpn-linux/config"
 	"github.com/NordSecurity/nordvpn-linux/core"
+	"github.com/NordSecurity/nordvpn-linux/daemon"
 	telemetrypb "github.com/NordSecurity/nordvpn-linux/daemon/pb/telemetry/v1"
 	"github.com/NordSecurity/nordvpn-linux/daemon/telemetry"
 	"github.com/NordSecurity/nordvpn-linux/events"
@@ -149,6 +150,7 @@ type Subscriber struct {
 	eventsDbPath                     string
 	config                           config.Manager
 	buildTarget                      config.BuildTarget
+	dm                               *daemon.DataManager
 	hostInfo                         sysinfo.HostInfo
 	domain                           string
 	subdomain                        string
@@ -180,10 +182,12 @@ func NewSubscriber(
 	id string,
 	eventsDomain string,
 	eventsSubdomain string,
+	dm *daemon.DataManager,
 ) *Subscriber {
 	sub := &Subscriber{
 		eventsDbPath: eventsDbPath,
 		config:       fs,
+		dm:           dm,
 		buildTarget:  buildTarget,
 		hostInfo:     hostInfo,
 		domain:       eventsDomain,
@@ -383,87 +387,46 @@ func (s *Subscriber) Init(consent config.AnalyticsConsent) error {
 		log.Moose.Warnf("failed to flush changes before setting analytics opt in: %w", err)
 	}
 
+	if err := s.initContext(cfg, consent); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func (s *Subscriber) initContext(cfg config.Config, consent config.AnalyticsConsent) error {
+	var e AccError
+
 	applicationName := "linux-app"
 	if snapconf.IsUnderSnap() {
 		applicationName = "linux-app-snap"
 	}
 
-	if err := s.response(moose.NordvpnappSetContextApplicationNordvpnappName(applicationName)); err != nil {
-		return fmt.Errorf("setting application name: %w", err)
-	}
-
-	if err := setUserConsentLevelIntoContext(s, consent); err != nil {
-		return fmt.Errorf("setting user consent level during Init: %w", err)
-	}
-
-	if err := s.response(moose.NordvpnappSetContextApplicationNordvpnappVersion(s.buildTarget.Version)); err != nil {
-		return fmt.Errorf("setting application version: %w", err)
-	}
-
-	if err := s.response(moose.NordvpnappSetContextDeviceTimeZone(internal.Timezone())); err != nil {
-		return fmt.Errorf("setting moose time zone: %w", err)
-	}
-
 	distroVersion := s.hostInfo.OSPrettyName
 	if distroVersion == "" {
-		return fmt.Errorf("determining device os 'pretty-name'")
-	}
-	if err := s.response(moose.NordvpnappSetContextDeviceOs(distroVersion)); err != nil {
-		return fmt.Errorf("setting moose device os: %w", err)
-	}
-	if err := s.response(moose.NordvpnappSetContextDeviceFp(s.deviceID)); err != nil {
-		return fmt.Errorf("setting moose device: %w", err)
+		e.AddWithoutMessage(fmt.Errorf("determining device os 'pretty-name'"))
+	} else {
+		e.Add("setting device os", s.response(moose.NordvpnappSetContextDeviceOs(distroVersion)))
 	}
 
-	dt := deviceTypeToInternalType(s.hostInfo.DeviceType)
-	if err := s.response(moose.NordvpnappSetContextDeviceType(dt)); err != nil {
-		return fmt.Errorf("setting moose device type: %w", err)
-	}
+	e.Add("setting application name", s.response(moose.NordvpnappSetContextApplicationNordvpnappName(applicationName)))
+	e.Add("setting application version", s.response(moose.NordvpnappSetContextApplicationNordvpnappVersion(s.buildTarget.Version)))
+	e.Add("setting time zone", s.response(moose.NordvpnappSetContextDeviceTimeZone(internal.Timezone())))
+	e.Add("setting device fingerprint", s.response(moose.NordvpnappSetContextDeviceFp(s.deviceID)))
+	e.Add("setting device type", s.response(moose.NordvpnappSetContextDeviceType(deviceTypeToInternalType(s.hostInfo.DeviceType))))
+	e.Add("setting is on vpn", s.response(s.mooseFuncs.setIsOnVpnCurrentState(false)))
+	e.Add("setting is logged in", s.response(s.mooseFuncs.setIsLoggedInCurrentState(auth.IsAuthenticated(&cfg))))
+	e.Add("unsetting initial server group", s.response(s.mooseFuncs.unsetServerGroupCurrentState()))
+	e.Add("setting device architecture", s.response(moose.NordvpnappSetContextDeviceCpuArchitecture(s.buildTarget.Architecture)))
+	e.Add("setting real time protection user preferences", s.response(s.mooseFuncs.setRTPUserPreference(cfg.AutoConnectData.RealTimeProtection)))
+	e.Add("cleaning up virtual server location", s.response(moose.NordvpnappUnsetContextApplicationNordvpnappConfigUserPreferencesVirtualServerEnabledValue()))
+	e.AddWithoutMessage(setUserConsentLevelIntoContext(s, consent))
+	e.AddWithoutMessage(s.NotifyFirewall(true))
+	e.AddWithoutMessage(s.initVPNProtocol(cfg))
+	e.AddWithoutMessage(s.handleTokenRenewDateChange(nil, &cfg))
+	e.AddWithoutMessage(s.reportAutoConnectTarget(cfg.AutoConnectData))
 
-	if err := s.response(s.mooseFuncs.setIsOnVpnCurrentState(false)); err != nil {
-		return fmt.Errorf("setting moose is on vpn: %w", err)
-	}
-
-	if err := s.response(s.mooseFuncs.setIsLoggedInCurrentState(auth.IsAuthenticated(&cfg))); err != nil {
-		return fmt.Errorf("setting moose is logged in: %w", err)
-	}
-
-	if err := s.response(s.mooseFuncs.unsetServerGroupCurrentState()); err != nil {
-		return fmt.Errorf("unsetting initial server group: %w", err)
-	}
-
-	if err := s.NotifyFirewall(true); err != nil {
-		return fmt.Errorf("setting moose firewall: %w", err)
-	}
-
-	if err := s.initVPNProtocol(cfg); err != nil {
-		return err
-	}
-
-	if err := s.response(moose.NordvpnappSetContextDeviceCpuArchitecture(s.buildTarget.Architecture)); err != nil {
-		return fmt.Errorf("setting device architecture: %w", err)
-	}
-
-	if err := s.handleTokenRenewDateChange(nil, &cfg); err != nil {
-		log.Moose.Warn("failed to restore token renew date:", err)
-	}
-
-	if err := s.response(s.mooseFuncs.setRTPUserPreference(cfg.AutoConnectData.RealTimeProtection)); err != nil {
-		return fmt.Errorf("setting real time protection in user preferences: %w", err)
-	}
-
-	// Report the configured auto-connect target at startup / on consent so the
-	// attributes are present even before the user changes auto-connect.
-	if err := s.reportAutoConnectTarget(cfg.AutoConnectData); err != nil {
-		log.Moose.Warn("failed to report auto-connect target during Init:", err)
-	}
-
-	// This is just a cleanup and needs to be removed in the near future
-	if err := s.response(moose.NordvpnappUnsetContextApplicationNordvpnappConfigUserPreferencesVirtualServerEnabledValue()); err != nil {
-		log.Moose.Warn("failed to cleanup virtual server location from context: %w", err)
-	}
-
-	return nil
+	return e.Err()
 }
 
 func (s *Subscriber) Stop() error {
@@ -492,7 +455,7 @@ func (s *Subscriber) NotifyKillswitch(data bool) error {
 }
 
 func (s *Subscriber) NotifyAccountCheck(any) error {
-	return errors.Join(s.fetchSubscriptions(), s.fetchAndSetServiceContext())
+	return s.fetchAndSetServiceContext()
 }
 
 func (s *Subscriber) NotifyAutoconnect(data bool) error {
@@ -607,7 +570,7 @@ func (s *Subscriber) NotifyLogin(data events.DataAuthorization) error { // regul
 	}
 
 	if data.EventStatus == events.StatusSuccess {
-		return errors.Join(loggedInErr, s.fetchSubscriptions(), s.fetchAndSetServiceContext())
+		return errors.Join(loggedInErr, s.fetchAndSetServiceContext())
 	}
 	return nil
 }
@@ -1299,6 +1262,7 @@ func (s *Subscriber) fetchAndSetServiceContext() error {
 	return errors.Join(
 		s.setVpnServiceExpiration(services),
 		s.setDedicatedServerServiceStatus(hasDSService, hasDSActivated),
+		s.setDedicatedIPCountriesActivated(services),
 	)
 }
 
@@ -1375,108 +1339,6 @@ func (s *Subscriber) OnFirstOpen() error {
 	return nil
 }
 
-func (s *Subscriber) fetchSubscriptions() error {
-	cfg, err := s.getConfig()
-	if err != nil {
-		return fmt.Errorf("loading config for subscription fetch: %w", err)
-	}
-
-	if cfg.AnalyticsConsent == config.ConsentUndefined {
-		return nil
-	}
-
-	payments, err := s.clientAPI.Payments()
-	if err != nil {
-		return fmt.Errorf("fetching payments: %w", err)
-	}
-
-	orders, err := s.clientAPI.Orders()
-	if err != nil {
-		return fmt.Errorf("fetching orders: %w", err)
-	}
-
-	payment, ok := findPayment(payments)
-	if !ok {
-		return fmt.Errorf("no valid payments found for the user")
-	}
-
-	var orderErr error
-	order, ok := findOrder(payment, orders)
-	if !ok {
-		orderErr = fmt.Errorf("no valid order was found for the payment")
-	}
-
-	if err := s.setSubscriptions(
-		payment,
-		order,
-		countFunc(payments, isPaymentValid, 2),
-	); err != nil {
-		return errors.Join(orderErr, fmt.Errorf("setting subscriptions: %w", err))
-	}
-
-	return orderErr
-}
-
-func (s *Subscriber) setSubscriptions(
-	payment core.Payment,
-	order core.Order,
-	validPaymentsCount int,
-) error {
-	var plan core.Plan
-	if len(order.Plans) > 0 {
-		plan = order.Plans[0]
-	}
-	for _, fn := range []func() uint32{
-		func() uint32 {
-			return moose.NordvpnappSetContextUserNordvpnappSubscriptionCurrentStateActivationDate(payment.CreatedAt.Format(internal.YearMonthDateFormat))
-		},
-		func() uint32 {
-			return moose.NordvpnappSetContextUserNordvpnappSubscriptionCurrentStateFrequencyInterval(payment.Subscription.FrequencyInterval)
-		},
-		func() uint32 {
-			return moose.NordvpnappSetContextUserNordvpnappSubscriptionCurrentStateFrequencyUnit(payment.Subscription.FrequencyUnit)
-		},
-		func() uint32 {
-			return moose.NordvpnappSetContextUserNordvpnappSubscriptionCurrentStateIsNewCustomer(validPaymentsCount == 1)
-		},
-		func() uint32 {
-			return moose.NordvpnappSetContextUserNordvpnappSubscriptionCurrentStateMerchantId(payment.Subscription.MerchantID)
-		},
-		func() uint32 {
-			return moose.NordvpnappSetContextUserNordvpnappSubscriptionCurrentStatePaymentAmount(fmt.Sprintf("%g", payment.Amount))
-		},
-		func() uint32 {
-			return moose.NordvpnappSetContextUserNordvpnappSubscriptionCurrentStatePaymentCurrency(payment.Currency)
-		},
-		func() uint32 {
-			return moose.NordvpnappSetContextUserNordvpnappSubscriptionCurrentStatePaymentProvider(payment.Provider)
-		},
-		func() uint32 {
-			return moose.NordvpnappSetContextUserNordvpnappSubscriptionCurrentStatePaymentStatus(payment.Status)
-		},
-		func() uint32 {
-			if plan.ID != 0 {
-				return moose.NordvpnappSetContextUserNordvpnappSubscriptionCurrentStatePlanId(plan.ID)
-			}
-			return 0
-		},
-		func() uint32 {
-			if plan.Type != "" {
-				return moose.NordvpnappSetContextUserNordvpnappSubscriptionCurrentStatePlanType(plan.Type)
-			}
-			return 0
-		},
-		func() uint32 {
-			return moose.NordvpnappSetContextUserNordvpnappSubscriptionCurrentStateSubscriptionStatus(payment.Subscription.Status)
-		},
-	} {
-		if err := s.response(fn()); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 func (s *Subscriber) clearSubscriptions() error {
 	for _, fn := range []func() uint32{
 		func() uint32 {
@@ -1523,6 +1385,21 @@ func (s *Subscriber) clearSubscriptions() error {
 		},
 		func() uint32 {
 			return moose.NordvpnappUnsetContextUserNordvpnappSubscriptionHistory()
+		},
+		func() uint32 {
+			return moose.NordvpnappUnsetContextUserNordvpnappSubscriptionCurrentStateDipIsFirstSubscription()
+		},
+		func() uint32 {
+			return moose.NordvpnappUnsetContextUserNordvpnappSubscriptionCurrentStateDipPlanLength()
+		},
+		func() uint32 {
+			return moose.NordvpnappUnsetContextUserNordvpnappSubscriptionCurrentStateDipPlanType()
+		},
+		func() uint32 {
+			return moose.NordvpnappUnsetContextUserNordvpnappSubscriptionCurrentStateDipIsActive()
+		},
+		func() uint32 {
+			return moose.NordvpnappUnsetContextUserNordvpnappSubscriptionCurrentStateDipCountryActivated()
 		},
 		s.mooseFuncs.unsetDSIsActive,
 		s.mooseFuncs.unsetDSEnabled,

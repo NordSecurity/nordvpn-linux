@@ -432,10 +432,9 @@ func (ti *Instance) rebuildTray() {
 
 	// called functions must not contain Lock or RLock calls
 	ti.updateIcon()
+	buildLoginSection(ti)
 	buildConnectionSection(ti)
-	buildSettingsSection(ti)
-	buildGUISection(ti)
-	buildAccountSection(ti)
+	buildAppSection(ti)
 	buildDaemonErrorSection(ti)
 	addDebugSection(ti)
 	buildQuitButton(ti)

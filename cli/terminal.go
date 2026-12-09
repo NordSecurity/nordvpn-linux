@@ -137,7 +137,7 @@ func formatTable[T any](
 
 		value := display(item)
 		diff := len(value) - length(item)
-		builder.WriteString(fmt.Sprintf("%-*s", itemWidth+diff, value))
+		fmt.Fprintf(&builder, "%-*s", itemWidth+diff, value)
 
 		if isLastElementOnLine && !isLast {
 			// add new line for rows, except last one

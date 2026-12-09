@@ -31,6 +31,12 @@ func (b *AlertBuilder) Urgent() *AlertBuilder {
 	return b
 }
 
+// BodyWithoutActions sets the body for servers that don't support buttons (actions)
+func (b *AlertBuilder) BodyWithoutActions(body string) *AlertBuilder {
+	b.alert.BodyWithoutActions = body
+	return b
+}
+
 func (b *AlertBuilder) Action(key, label string, callback func()) *AlertBuilder {
 	b.alert.Actions = append(b.alert.Actions, Action{
 		Key:      key,

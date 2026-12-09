@@ -35,7 +35,7 @@ class Link<T> extends StatelessWidget {
               return null;
             }),
           ),
-      onPressed: () async => await launchableUri.launch(),
+      onPressed: () async => launchableUri.launch(),
       child: _buildContent(context),
     );
   }

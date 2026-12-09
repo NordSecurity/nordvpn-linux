@@ -149,7 +149,7 @@ final class MockVpnStatus extends CancelableDelayed {
     );
 
     final resumeDelay = Duration(seconds: pauseSeconds);
-    delayed(resumeDelay).then((_) {
+    await delayed(resumeDelay).then((_) {
       if (_status.state == ConnectionState.PAUSED) {
         previousStatus.state = ConnectionState.CONNECTED;
         setStatus(previousStatus);

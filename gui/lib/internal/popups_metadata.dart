@@ -1,8 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:nordvpn/data/models/allow_list.dart';
 import 'package:nordvpn/data/models/popup_metadata.dart';
+import 'package:nordvpn/data/models/vpn_protocol.dart';
 import 'package:nordvpn/data/providers/account_controller.dart';
-import 'package:nordvpn/data/providers/pending_settings_provider.dart';
 import 'package:nordvpn/data/providers/preferences_controller.dart';
 import 'package:nordvpn/data/providers/vpn_settings_controller.dart';
 import 'package:nordvpn/data/providers/vpn_status_controller.dart';
@@ -43,7 +43,7 @@ PopupMetadata givePopupMetadata(PopupOrErrorCode code, {Object? userData}) {
       noButtonText: t.ui.cancel,
       yesButtonText: t.ui.setCustomDns,
       yesAction: (ref) async {
-        ref
+        await ref
             .read(vpnSettingsControllerProvider.notifier)
             .setRealTimeProtection(false);
         ref.read(vpnSettingsControllerProvider.notifier).setCustomDns(true);
@@ -72,7 +72,7 @@ PopupMetadata givePopupMetadata(PopupOrErrorCode code, {Object? userData}) {
       message: (_) => t.ui.getDipDescription,
       actionButtonText: t.ui.getDip,
       image: DynamicThemeImage("get_dedicated_ip.svg"),
-      action: (_) async => await getDedicatedIpUrl.launch(),
+      action: (_) async => getDedicatedIpUrl.launch(),
     ),
 
     // Choose location for Dedicated IP
@@ -83,7 +83,7 @@ PopupMetadata givePopupMetadata(PopupOrErrorCode code, {Object? userData}) {
       image: DynamicThemeImage("dedicated_ip_select_server.svg"),
       actionButtonText: t.ui.selectLocation,
       autoClose: true,
-      action: (ref) async => await chooseDedicatedIpUrl.launch(),
+      action: (ref) async => chooseDedicatedIpUrl.launch(),
     ),
 
     // Reset settings?
@@ -124,7 +124,7 @@ PopupMetadata givePopupMetadata(PopupOrErrorCode code, {Object? userData}) {
       message: (_) => t.ui.removeOverlappingSubnetsDescription,
       noButtonText: t.ui.cancel,
       yesButtonText: t.ui.removeWord,
-      yesAction: (ref) {
+      yesAction: (ref) async {
         if (userData is! Subnet) {
           logger.e(
             'allowlistSubnetWiderConfirm yesAction: expected Subnet userData, got $userData',
@@ -132,7 +132,7 @@ PopupMetadata givePopupMetadata(PopupOrErrorCode code, {Object? userData}) {
           return;
         }
         final entry = userData;
-        ref
+        await ref
             .read(vpnSettingsControllerProvider.notifier)
             .addToAllowList(subnet: entry, force: true);
       },
@@ -155,25 +155,22 @@ PopupMetadata givePopupMetadata(PopupOrErrorCode code, {Object? userData}) {
       noButtonText: t.ui.cancel,
       yesButtonText: t.ui.reconnectNow,
       yesAction: (ref) async {
+        final protocol = userData as VpnProtocol?;
+        assert(protocol != null);
+        if (protocol == null) {
+          logger.e("change protocol and reconnect was called without protocol");
+          return;
+        }
         // Get current connection parameters before applying protocol change
         final vpnStatus = ref.read(vpnStatusControllerProvider).value;
         final connectionParams = vpnStatus?.connectionParameters;
 
-        // Apply the pending protocol change
-        final success = await ref
-            .read(vpnSettingsControllerProvider.notifier)
-            .applyPendingVPNProtocol();
-
         // Reconnect with the saved connection parameters
-        if (success && connectionParams != null) {
-          ref
+        if (connectionParams != null) {
+          await ref
               .read(vpnStatusControllerProvider.notifier)
-              .reconnect(connectionParams);
+              .reconnectWithNewProtocol(connectionParams, protocol: protocol);
         }
-      },
-      noAction: (ref) {
-        // Clear pending protocol when user cancels
-        ref.read(pendingVPNProtocolProvider.notifier).clear();
       },
     ),
 
@@ -208,7 +205,7 @@ PopupMetadata givePopupMetadata(PopupOrErrorCode code, {Object? userData}) {
       },
       actionButtonText: t.ui.renewSubscription,
       image: DynamicThemeImage("subscription_ended.svg"),
-      action: (_) async => await renewSubscriptionUrl.launch(),
+      action: (_) async => renewSubscriptionUrl.launch(),
       autoClose: false,
     ),
 

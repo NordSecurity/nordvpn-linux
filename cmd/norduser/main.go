@@ -28,6 +28,7 @@ import (
 	"github.com/NordSecurity/nordvpn-linux/norduser/process"
 	"github.com/NordSecurity/nordvpn-linux/snapconf"
 	"github.com/NordSecurity/nordvpn-linux/tray"
+	"github.com/NordSecurity/nordvpn-linux/uriopener"
 )
 
 // Value set when building the application
@@ -71,7 +72,7 @@ func startTray(quitChan chan<- norduser.StopRequest) {
 	}
 	ReportTelemetry(conn, ReportOnStart, false)
 
-	ti := tray.NewTrayInstance(client, quitChan, tray.OpenURI)
+	ti := tray.NewTrayInstance(client, quitChan, uriopener.Open)
 	ti.Start()
 
 	topLevelCtx, topLevelCancelFunc := context.WithCancel(context.Background())
@@ -251,7 +252,7 @@ func startSnap() {
 
 	socketPath := internal.GetNorduserSocketSnap(uid)
 
-	if err := os.Remove(socketPath); err != nil && !errors.Is(err, os.ErrNotExist) {
+	if err := os.RemoveAll(socketPath); err != nil && !errors.Is(err, os.ErrNotExist) {
 		log.Error("Failed to remove old socket file:", err)
 	}
 
@@ -298,7 +299,7 @@ func startSnap() {
 
 func start() {
 	connURL := internal.GetNorduserSocketFork(os.Geteuid())
-	if err := os.Remove(connURL); err != nil && !errors.Is(err, os.ErrNotExist) {
+	if err := os.RemoveAll(connURL); err != nil && !errors.Is(err, os.ErrNotExist) {
 		log.Error("Failed to remove old socket file:", err)
 	}
 	listenerFunction := internal.ManualListener(connURL, internal.PermUserRWX)

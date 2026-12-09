@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"slices"
+	"sort"
 	"strings"
 
 	"github.com/NordSecurity/nordvpn-linux/client"
@@ -88,6 +89,7 @@ Options:
 
 var ErrConfig = errors.New(client.ConfigMessage)
 
+//nolint:goconst // command names read better inline
 func NewApp(version, environment, hash, salt string,
 	pingErr error,
 	conn *grpc.ClientConn,
@@ -369,6 +371,18 @@ func NewApp(version, environment, hash, salt string,
 	}
 
 	app.Commands = addLoaderToActions(cmd, pingErr, app.Commands)
+
+	// Skip the daemon ping: the GUI handles a missing daemon itself
+	app.Commands = append(app.Commands, &cli.Command{
+		Name:               "gui",
+		Usage:              GUIUsageText,
+		Action:             cmd.GUI,
+		CustomHelpTemplate: CommandWithoutArgsHelpTemplate,
+	})
+
+	// Alphabetical help order
+	sort.Sort(cli.CommandsByName(app.Commands))
+
 	// Unknown command handler
 	app.CommandNotFound = func(c *cli.Context, command string) {
 		color.Red(fmt.Sprintf(NoSuchCommand, command))
@@ -454,6 +468,7 @@ func fileshareCommand(c *cmd) *cli.Command {
 	}
 }
 
+//nolint:goconst // command names read better inline
 func meshnetCommand(c *cmd) *cli.Command {
 	return &cli.Command{
 		Name:    "meshnet",
@@ -1077,7 +1092,7 @@ func (c *cmd) action(err error, f func(*cli.Context) error) func(*cli.Context) e
 			switch {
 			case errors.Is(err, ErrUpdateAvailable):
 				if term.IsTerminal(int(os.Stdout.Fd())) {
-					color.Yellow(UpdateAvailableMessage)
+					color.Yellow(err.Error())
 				}
 			case errors.Is(err, ErrInternetConnection):
 				color.Red(ErrInternetConnection.Error())

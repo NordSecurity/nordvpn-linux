@@ -8,6 +8,7 @@ import (
 
 	"github.com/NordSecurity/nordvpn-linux/config"
 	"github.com/NordSecurity/nordvpn-linux/core"
+	"github.com/NordSecurity/nordvpn-linux/daemon"
 	"github.com/NordSecurity/nordvpn-linux/events/moose"
 	"github.com/NordSecurity/nordvpn-linux/sysinfo"
 )
@@ -25,8 +26,9 @@ func newAnalytics(
 	buildTarget config.BuildTarget,
 	hostInfo sysinfo.HostInfo,
 	id string,
+	dm *daemon.DataManager,
 ) *moose.Subscriber {
 	_ = os.Setenv("MOOSE_LOG_FILE", "Stdout")
 
-	return moose.NewSubscriber(eventsDbPath, fs, clientAPI, httpClient, buildTarget, hostInfo, id, EventsDomain, EventsSubdomain)
+	return moose.NewSubscriber(eventsDbPath, fs, clientAPI, httpClient, buildTarget, hostInfo, id, EventsDomain, EventsSubdomain, dm)
 }

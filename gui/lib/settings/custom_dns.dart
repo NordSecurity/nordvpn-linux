@@ -242,10 +242,12 @@ class _CustomDnsState extends ConsumerState<CustomDns> {
 
   void _announce(String message) {
     if (!mounted || !MediaQuery.supportsAnnounceOf(context)) return;
-    SemanticsService.sendAnnouncement(
-      View.of(context),
-      message,
-      Directionality.of(context),
+    unawaited(
+      SemanticsService.sendAnnouncement(
+        View.of(context),
+        message,
+        Directionality.of(context),
+      ),
     );
   }
 

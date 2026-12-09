@@ -43,7 +43,7 @@ void runCustomDnsTests() async {
 
       // tap to add the server
       await tester.tap(dnsScreen.addButton());
-      await app.waitForUiUpdates(timeout: Duration(milliseconds: 500));
+      await app.tester.pumpUntilTrue(() => !dnsScreen.isAddButtonVisible());
       expect(dnsScreen.isAddButtonVisible(), isFalse);
       await app.waitForUiUpdates();
 
@@ -76,7 +76,7 @@ void runCustomDnsTests() async {
 
   testWidgets("enable custom DNS when RTP is on", (tester) async {
     final app = await tester.setupIntegrationTests();
-    app.setRealTimeProtection(true);
+    await app.setRealTimeProtection(true);
 
     final dnsScreen = await app.goToCustomDnsSettingsScreen();
 

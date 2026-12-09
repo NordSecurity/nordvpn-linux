@@ -17,6 +17,7 @@ import (
 	"github.com/NordSecurity/nordvpn-linux/daemon/vpn"
 	"github.com/NordSecurity/nordvpn-linux/events/subs"
 	"github.com/NordSecurity/nordvpn-linux/mapset"
+	"github.com/NordSecurity/nordvpn-linux/meshnet"
 	"github.com/NordSecurity/nordvpn-linux/test/category"
 	"github.com/NordSecurity/nordvpn-linux/test/mock"
 	firewallmock "github.com/NordSecurity/nordvpn-linux/test/mock/firewall"
@@ -70,10 +71,18 @@ func (failingRouter) Enable(uint) error      { return mock.ErrOnPurpose }
 func (failingRouter) Disable() error         { return mock.ErrOnPurpose }
 func (failingRouter) IsEnabled() bool        { return false }
 
-type workingDNS struct{ setDNS []string }
+type workingDNS struct {
+	setDNS   []string
+	setCalls int
+}
 
-func (w *workingDNS) Set(_ string, dns []string) error { w.setDNS = dns; return nil }
-func (w *workingDNS) Unset(string) error               { w.setDNS = nil; return nil }
+func (w *workingDNS) Set(_ string, dns []string) error {
+	w.setDNS = dns
+	w.setCalls++
+	return nil
+}
+
+func (w *workingDNS) Unset(string) error { w.setDNS = nil; return nil }
 
 type failingDNS struct{}
 
@@ -91,17 +100,18 @@ func workingDeviceList(mapset.Set[string]) mapset.Set[string] {
 
 type workingRoutingSetup struct {
 	EnableLocalTraffic bool
+	cleanupCalls       int
 }
 
 func (r *workingRoutingSetup) SetupRoutingRules(enableLan bool, _ bool, _ []string) error {
 	r.EnableLocalTraffic = enableLan
 	return nil
 }
-func (*workingRoutingSetup) CleanupRouting() error { return nil }
-func (*workingRoutingSetup) TableID() uint         { return 0 }
-func (*workingRoutingSetup) Enable() error         { return nil }
-func (*workingRoutingSetup) Disable() error        { return nil }
-func (*workingRoutingSetup) IsEnabled() bool       { return true }
+func (r *workingRoutingSetup) CleanupRouting() error { r.cleanupCalls++; return nil }
+func (*workingRoutingSetup) TableID() uint           { return 0 }
+func (*workingRoutingSetup) Enable() error           { return nil }
+func (*workingRoutingSetup) Disable() error          { return nil }
+func (*workingRoutingSetup) IsEnabled() bool         { return true }
 
 type workingMesh struct {
 	enableErr         error
@@ -117,6 +127,35 @@ func (*workingMesh) StatusMap() (map[string]string, error) {
 	return map[string]string{}, nil
 }
 func (w *workingMesh) NetworkChanged() error { return w.networkChangedErr }
+
+type tunnelClosingMesh struct {
+	mock.MeshnetAndVPN
+	enableErr error
+}
+
+func (m *tunnelClosingMesh) Enable(netip.Addr, string) error {
+	if m.enableErr != nil {
+		_ = m.Stop()
+	}
+	return m.enableErr
+}
+
+type recordingRouter struct{ added []routes.Route }
+
+func (r *recordingRouter) Add(route routes.Route) error { r.added = append(r.added, route); return nil }
+func (r *recordingRouter) Flush() error                 { r.added = nil; return nil }
+func (*recordingRouter) Enable(uint) error              { return nil }
+func (*recordingRouter) Disable() error                 { return nil }
+func (*recordingRouter) IsEnabled() bool                { return true }
+
+func (r *recordingRouter) hasDefaultRoute() bool {
+	for _, route := range r.added {
+		if route.Subnet == netip.MustParsePrefix("0.0.0.0/0") {
+			return true
+		}
+	}
+	return false
+}
 
 type workingHostSetter struct {
 	hosts dns.Hosts
@@ -834,6 +873,75 @@ func TestCombined_SetMesh(t *testing.T) {
 	}
 }
 
+func TestCombined_SetMeshFailsWhileVPNIsConnected(t *testing.T) {
+	category.Set(t, category.Unit)
+
+	sharedTunnel := &tunnelClosingMesh{enableErr: mock.ErrOnPurpose}
+	tests := []struct {
+		name       string
+		vpn        vpn.VPN
+		mesh       meshnet.Mesh
+		peerRouter routes.Service
+		err        error
+		vpnSet     bool
+	}{
+		{
+			name:       "VPN keeps working when meshnet fails to enable",
+			vpn:        &mock.WorkingVPN{},
+			mesh:       &workingMesh{enableErr: mock.ErrOnPurpose},
+			peerRouter: workingRouter{},
+			err:        mock.ErrOnPurpose,
+			vpnSet:     true,
+		},
+		{
+			name:       "VPN is down when enabling meshnet closes the shared tunnel",
+			vpn:        sharedTunnel,
+			mesh:       sharedTunnel,
+			peerRouter: workingRouter{},
+			err:        meshnet.ErrTunnelClosed,
+			vpnSet:     false,
+		},
+		{
+			name: "VPN keeps its routing rules when meshnet fails after setting them",
+			vpn:  &mock.WorkingVPN{},
+			mesh: &workingMesh{},
+			// fails after the routing rules are set
+			peerRouter: failingRouter{},
+			err:        mock.ErrOnPurpose,
+			vpnSet:     true,
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			netw := GetTestCombined()
+			netw.SetVPN(test.vpn)
+			netw.mesh = test.mesh
+			policyRouter := netw.policyRouter.(*workingRoutingSetup)
+			router := &recordingRouter{}
+			netw.router = router
+			assert.NoError(t, netw.start(
+				context.Background(),
+				vpn.Credentials{},
+				vpn.ServerData{},
+				config.Allowlist{},
+				config.DNS{},
+			))
+			netw.peerRouter = test.peerRouter
+			cleanupCalls := policyRouter.cleanupCalls
+
+			err := netw.setMesh(mesh.MachineMap{}, netip.IPv4Unspecified(), "")
+			assert.ErrorIs(t, err, test.err)
+			assert.Equal(t, test.vpnSet, netw.isVpnSet)
+			if test.vpnSet {
+				assert.NotErrorIs(t, err, meshnet.ErrTunnelClosed)
+				assert.Equal(t, cleanupCalls, policyRouter.cleanupCalls)
+				assert.True(t, router.hasDefaultRoute())
+			}
+		})
+	}
+}
+
 func TestCombined_UnSetMesh(t *testing.T) {
 	category.Set(t, category.Unit)
 
@@ -1054,47 +1162,106 @@ func TestCombined_Refresh(t *testing.T) {
 }
 
 func TestDnsAfterVPNRefresh(t *testing.T) {
-	dns := &workingDNS{}
-	netw := NewCombined(
-		&mock.WorkingVPN{},
-		nil,
-		nil,
-		&subs.Subject[string]{},
-		workingRouter{},
-		dns,
-		firewallmock.NewFirewall(),
-		workingDeviceList,
-		&workingRoutingSetup{},
-		nil,
-		workingRouter{},
-		nil,
-		0,
-		false,
-		&workingIpv6{},
-		false,
-		&mock.SysctlSetterMock{},
-		config.Allowlist{},
-		&mock.SysctlSetterMock{},
-	)
+	category.Set(t, category.Unit)
 
-	ctx := context.Background()
-	err := netw.start(
-		ctx,
-		vpn.Credentials{},
-		vpn.ServerData{},
-		config.Allowlist{},
-		config.DNS{"1.1.1.1"},
-	)
-	assert.NoError(t, err)
-	assert.Equal(t, "1.1.1.1", dns.setDNS[0])
+	// DNS changed while connected, the refresh must not go back to the one used for connecting
+	const lastDNS = "2.2.2.2"
+	shared := &mock.MeshnetAndVPN{WorkingVPN: mock.WorkingVPN{ErrNetworkChanges: mock.ErrOnPurpose}}
+	handlingShared := &mock.MeshnetAndVPN{}
+	reconnectedShared := &mock.MeshnetAndVPN{}
+	tests := []struct {
+		name string
+		vpn  vpn.VPN
+		mesh meshnet.Mesh
+		// injects failures after connecting
+		fail    func(*Combined)
+		setsDNS bool
+		dns     []string
+	}{
+		{
+			name:    "DNS is kept when the VPN handles the network change",
+			vpn:     &mock.WorkingVPN{},
+			setsDNS: false,
+			dns:     []string{lastDNS},
+		},
+		{
+			name:    "DNS is kept when the shared tunnel handles the network change",
+			vpn:     handlingShared,
+			mesh:    handlingShared,
+			setsDNS: false,
+			dns:     []string{lastDNS},
+		},
+		{
+			name:    "DNS is kept when only meshnet is re-created",
+			vpn:     &mock.WorkingVPN{},
+			mesh:    &workingMesh{networkChangedErr: mock.ErrOnPurpose},
+			setsDNS: false,
+			dns:     []string{lastDNS},
+		},
+		{
+			name:    "reconnected VPN gets the last DNS",
+			vpn:     &mock.WorkingVPN{ErrNetworkChanges: mock.ErrOnPurpose},
+			setsDNS: true,
+			dns:     []string{lastDNS},
+		},
+		{
+			name: "shared tunnel reconnected after allowlist failure gets the last DNS",
+			vpn:  reconnectedShared,
+			mesh: reconnectedShared,
+			fail: func(c *Combined) {
+				// the tunnel handles the network change, but the VPN is reconnected
+				c.allowlistRouter = failingRouter{}
+			},
+			setsDNS: true,
+			dns:     []string{lastDNS},
+		},
+		{
+			name:    "reconnected VPN with re-created meshnet gets the last DNS",
+			vpn:     &mock.WorkingVPN{ErrNetworkChanges: mock.ErrOnPurpose},
+			mesh:    &workingMesh{networkChangedErr: mock.ErrOnPurpose},
+			setsDNS: true,
+			dns:     []string{lastDNS},
+		},
+		{
+			name:    "re-created shared tunnel gets the last DNS",
+			vpn:     shared,
+			mesh:    shared,
+			setsDNS: true,
+			dns:     []string{lastDNS},
+		},
+	}
 
-	err = netw.SetDNS([]string{"2.2.2.2"})
-	assert.NoError(t, err)
-	assert.Equal(t, "2.2.2.2", dns.setDNS[0])
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			dns := &workingDNS{}
+			netw := GetTestCombined()
+			netw.dnsSetter = dns
+			netw.SetVPN(test.vpn)
+			if test.mesh != nil {
+				netw.mesh = test.mesh
+			}
+			ctx := t.Context()
+			assert.NoError(t, netw.start(
+				ctx,
+				vpn.Credentials{},
+				vpn.ServerData{},
+				config.Allowlist{},
+				config.DNS{"1.1.1.1"},
+			))
+			if test.mesh != nil {
+				assert.NoError(t, netw.setMesh(mesh.MachineMap{}, netip.IPv4Unspecified(), ""))
+			}
+			assert.NoError(t, netw.SetDNS([]string{lastDNS}))
+			if test.fail != nil {
+				test.fail(netw)
+			}
 
-	err = netw.refreshVPN(ctx)
-	assert.NoError(t, err)
-	assert.Equal(t, "2.2.2.2", dns.setDNS[0])
+			dns.setCalls = 0
+			_ = netw.refreshVPN(ctx)
+			assert.Equal(t, test.setsDNS, dns.setCalls > 0)
+			assert.Equal(t, test.dns, dns.setDNS)
+		})
+	}
 }
 
 func TestCombined_SetARPIgnore(t *testing.T) {

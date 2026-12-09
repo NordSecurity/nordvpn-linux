@@ -96,74 +96,77 @@ final class InputState extends State<Input> {
       spacing: appTheme.verticalSpaceSmall,
       children: [
         Expanded(
-          child: Stack(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Semantics(
-                container: true,
-                label: widget.semanticsLabel,
-                child: TextField(
-                  style: inputTheme.textStyle,
-                  controller: _controller,
-                  focusNode: _focus,
-                  onSubmitted: (value) async {
-                    if (_btnController != null) {
-                      _btnController!.triggerTap();
-                    } else {
-                      await _submit(value);
-                    }
-                  },
-                  decoration: InputDecoration(
-                    helperText: "", // hack to make room for error message
-                    hintText: widget.hintText,
-                    constraints: BoxConstraints(minHeight: inputTheme.height),
-                    errorStyle: inputTheme.errorStyle,
-                    helperStyle: inputTheme.errorStyle,
-                    errorText: _errorText.isEmpty ? null : _errorText,
-                    enabledBorder: OutlineInputBorder(
-                      borderSide: BorderSide(
-                        color: inputTheme.enabled.borderColor,
-                        width: inputTheme.enabled.borderWidth,
+              Stack(
+                children: [
+                  Semantics(
+                    container: true,
+                    label: widget.semanticsLabel,
+                    hint: _errorText.isEmpty ? null : _errorText,
+                    child: TextField(
+                      style: inputTheme.textStyle,
+                      controller: _controller,
+                      focusNode: _focus,
+                      onSubmitted: (value) async {
+                        if (_btnController != null) {
+                          _btnController!.triggerTap();
+                        } else {
+                          await _submit(value);
+                        }
+                      },
+                      decoration: InputDecoration(
+                        hintText: widget.hintText,
+                        hintStyle: inputTheme.hintStyle,
+                        isDense: true,
+                        visualDensity: VisualDensity.standard,
+                        contentPadding: inputTheme.contentPadding,
+                        constraints: const BoxConstraints(),
+                        filled: true,
+                        fillColor: inputTheme.fillColor,
+                        error: _errorText.isEmpty
+                            ? null
+                            : const SizedBox.shrink(),
+                        enabledBorder: _border(
+                          inputTheme,
+                          inputTheme.enabled.borderColor,
+                          inputTheme.enabled.borderWidth,
+                        ),
+                        focusedBorder: _border(
+                          inputTheme,
+                          inputTheme.focused.borderColor,
+                          inputTheme.focused.borderWidth,
+                        ),
+                        errorBorder: _border(
+                          inputTheme,
+                          inputTheme.error.borderColor,
+                          inputTheme.error.borderWidth,
+                        ),
+                        focusedErrorBorder: _border(
+                          inputTheme,
+                          inputTheme.focusedError.borderColor,
+                          inputTheme.focusedError.borderWidth,
+                        ),
+                        suffixIcon: const SizedBox.shrink(),
+                        suffixIconConstraints: BoxConstraints.tightFor(
+                          width: inputTheme.suffixIconWidth,
+                        ),
                       ),
                     ),
-                    focusedBorder: OutlineInputBorder(
-                      borderSide: BorderSide(
-                        color: inputTheme.focused.borderColor,
-                        width: inputTheme.focused.borderWidth,
-                      ),
-                    ),
-                    errorBorder: OutlineInputBorder(
-                      borderSide: BorderSide(
-                        color: inputTheme.error.borderColor,
-                        width: inputTheme.error.borderWidth,
-                      ),
-                    ),
-                    focusedErrorBorder: OutlineInputBorder(
-                      borderSide: BorderSide(
-                        color: inputTheme.focusedError.borderColor,
-                        width: inputTheme.focusedError.borderWidth,
-                      ),
-                    ),
-                    suffixIcon: _controller.text.isNotEmpty
-                        ? ExcludeFocus(
-                            child: ExcludeSemantics(
-                              child: IgnorePointer(
-                                child: Opacity(
-                                  opacity: 0,
-                                  child: _buildClearIcon(inputTheme),
-                                ),
-                              ),
-                            ),
-                          )
-                        : const SizedBox.shrink(),
                   ),
-                ),
+                  if (_controller.text.isNotEmpty)
+                    PositionedDirectional(
+                      top: 0,
+                      bottom: 0,
+                      end:
+                          inputTheme.suffixIconWidth -
+                          inputTheme.clearButtonSize.width,
+                      child: Center(child: _buildClearIcon(inputTheme)),
+                    ),
+                ],
               ),
-              if (_controller.text.isNotEmpty)
-                PositionedDirectional(
-                  top: 0,
-                  end: 0,
-                  child: _buildClearIcon(inputTheme),
-                ),
+              _buildStatusMessage(inputTheme),
             ],
           ),
         ),
@@ -172,9 +175,30 @@ final class InputState extends State<Input> {
     );
   }
 
+  OutlineInputBorder _border(InputTheme inputTheme, Color color, double width) {
+    return OutlineInputBorder(
+      borderRadius: inputTheme.borderRadius,
+      gapPadding: 0,
+      borderSide: BorderSide(color: color, width: width),
+    );
+  }
+
+  Widget _buildStatusMessage(InputTheme inputTheme) {
+    final text = Text(_errorText, style: inputTheme.errorStyle);
+    return Padding(
+      padding: inputTheme.statusMessagePadding,
+      child: _errorText.trim().isEmpty
+          ? ExcludeSemantics(child: text)
+          : Semantics(container: true, liveRegion: true, child: text),
+    );
+  }
+
   Widget _buildClearIcon(InputTheme inputTheme) {
     return IconButton(
       padding: EdgeInsets.zero,
+      constraints: BoxConstraints.tight(inputTheme.clearButtonSize),
+      visualDensity: VisualDensity.standard,
+      style: const ButtonStyle(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
       color: inputTheme.icon.color,
       hoverColor: inputTheme.icon.hoverColor,
       tooltip: t.a11y.clear,
@@ -182,7 +206,7 @@ final class InputState extends State<Input> {
         label: widget.semanticsLabel != null
             ? "${widget.semanticsLabel} - ${t.a11y.clear}"
             : t.a11y.clear,
-        child: DynamicThemeImage("close.svg"),
+        child: DynamicThemeImage("close_16px.svg"),
       ),
       onPressed: () {
         _focus.requestFocus();
@@ -226,7 +250,7 @@ final class InputState extends State<Input> {
           _errorText.isEmpty &&
               _controller.text.isNotEmpty &&
               (_controller.text != widget.text)
-          ? () async => await _submit(_controller.text)
+          ? () async => _submit(_controller.text)
           : null,
       child: Text(widget.submitText!),
     );

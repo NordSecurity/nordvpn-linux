@@ -43,12 +43,6 @@ const (
 	// ServicesURL defines url to check user's current/expired services
 	ServicesURL = UsersURL + "/services"
 
-	// urlOrders defines URL to list user's orders
-	urlOrders = UsersURL + "/orders"
-
-	// urlPayments defines URL to list user's payments
-	urlPayments = UsersURL + "/payments"
-
 	// urlPurchases defines URL to list user's purchases
 	urlPurchases = UsersURL + "/purchases"
 

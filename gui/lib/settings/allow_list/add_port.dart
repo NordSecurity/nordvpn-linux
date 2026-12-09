@@ -102,7 +102,11 @@ class _AddPortState extends State<AddPort> {
                         // add some padding to center with the text field
                         Padding(
                           padding: EdgeInsets.only(
-                            top: appTheme.verticalSpaceSmall,
+                            top:
+                                (context.inputTheme.height -
+                                    appTheme.body.fontSize! *
+                                        appTheme.body.height!) /
+                                2,
                           ),
                           child: ExcludeSemantics(
                             child: Text(t.ui.to, style: appTheme.body),
@@ -142,6 +146,7 @@ class _AddPortState extends State<AddPort> {
                   ),
                   Row(
                     spacing: appTheme.verticalSpaceMedium,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Expanded(
                         child: Dropdown(

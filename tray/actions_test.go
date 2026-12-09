@@ -220,7 +220,7 @@ func TestOpenGUIActions_ReportEventAndOpenURI(t *testing.T) {
 			name:     "open app",
 			action:   (*Instance).openGUI,
 			wantItem: pb.UIEvent_OPEN_APP,
-			wantURI:  guiLaunchURI,
+			wantURI:  client.GUILaunchURI,
 		},
 		{
 			name:     "download app",

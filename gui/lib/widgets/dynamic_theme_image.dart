@@ -15,13 +15,21 @@ const _notThemedPath = "assets/images/not_themed/";
 typedef _Paths = ({String regularPath, String notThemedPath});
 
 // The widget will decide when it is created what image to display, light or dark,
-// based on the current theme status
+// based on the current theme status.
+//
+// Specific SVG elements can be given their own colours via [elementColors],
+// keyed by the element's `id` attribute.
 final class DynamicThemeImage extends ConsumerWidget {
   final String fileName;
   final AssetManager assetManager;
+  final Map<String, Color> elementColors;
 
-  DynamicThemeImage(this.fileName, {super.key, AssetManager? assetManager})
-    : assetManager = assetManager ?? sl();
+  DynamicThemeImage(
+    this.fileName, {
+    super.key,
+    AssetManager? assetManager,
+    this.elementColors = const {},
+  }) : assetManager = assetManager ?? sl();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -49,9 +57,16 @@ final class DynamicThemeImage extends ConsumerWidget {
     }
 
     // dark/light images depending on theme
+    final dark = _isDarkTheme(context, mode);
     return SvgPicture.asset(
       paths.regularPath,
-      colorFilter: _isDarkTheme(context, mode)
+      colorMapper: elementColors.isEmpty
+          ? null
+          : _ElementColorMapper(
+              elementColors,
+              fallback: dark ? Colors.white : null,
+            ),
+      colorFilter: elementColors.isEmpty && dark
           ? ColorFilter.mode(Colors.white, BlendMode.srcIn)
           : null,
     );
@@ -69,4 +84,36 @@ final class DynamicThemeImage extends ConsumerWidget {
     return mode == ThemeMode.dark ||
         (mode == ThemeMode.system && brightness == Brightness.dark);
   }
+}
+
+@immutable
+final class _ElementColorMapper extends ColorMapper {
+  final Map<String, Color> colors;
+  final Color? fallback;
+
+  const _ElementColorMapper(this.colors, {this.fallback});
+
+  @override
+  Color substitute(
+    String? id,
+    String elementName,
+    String attributeName,
+    Color color,
+  ) {
+    return colors[id] ?? fallback ?? color;
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is _ElementColorMapper &&
+      other.fallback == fallback &&
+      mapEquals(other.colors, colors);
+
+  @override
+  int get hashCode => Object.hash(
+    fallback,
+    Object.hashAllUnordered(
+      colors.entries.map((e) => Object.hash(e.key, e.value)),
+    ),
+  );
 }

@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/NordSecurity/nordvpn-linux/cli"
+	"github.com/NordSecurity/nordvpn-linux/client"
 	"github.com/NordSecurity/nordvpn-linux/daemon/pb"
 	"github.com/NordSecurity/nordvpn-linux/filewatch"
 	"github.com/NordSecurity/nordvpn-linux/internal"
@@ -95,7 +96,7 @@ func (ti *Instance) login() {
 			if err != nil {
 				log.Error("Failed to open login webpage:", err)
 				// we want to force a notification here, otherwise there will be no reaction to user action
-				ti.n.Alert(fmt.Sprintf("Continue log in in the browser: %s", url)).Urgent().Show()
+				ti.continueLoginInBrowserAlert(url).Show()
 				return
 			}
 
@@ -107,7 +108,7 @@ func (ti *Instance) login() {
 			environment, err := getDesktopEnvironment()
 			if err != nil {
 				log.Error("Failed to read desktop environment manually:", err)
-				ti.n.Alert(fmt.Sprintf("Continue log in in the browser: %s", url)).Urgent().Show()
+				ti.continueLoginInBrowserAlert(url).Show()
 				return
 			}
 
@@ -117,29 +118,17 @@ func (ti *Instance) login() {
 			err = cmd.Run()
 			if err != nil {
 				log.Error("Failed to open login webpage with manually loaded environment:", err)
-				ti.n.Alert(fmt.Sprintf("Continue log in in the browser: %s", url)).Urgent().Show()
+				ti.continueLoginInBrowserAlert(url).Show()
 			}
 		}
 	}
 }
 
-const (
-	guiBinaryName      = "nordvpn-gui"
-	guiLaunchURI       = "nordvpn-gui://open"
-	guiDownloadPageURL = "https://nordvpn.com/download/linux/?utm_medium=app&utm_source=nordvpn-linux-tray"
-)
-
-// isGUIAvailable check whether the system already has the application
-func isGUIAvailable() bool {
-	if snapconf.IsUnderSnap() {
-		return true
-	}
-	return internal.IsCommandAvailable(guiBinaryName)
-}
+const guiDownloadPageURL = "https://nordvpn.com/download/linux/?utm_medium=app&utm_source=nordvpn-linux-tray"
 
 // openGUI tries to open GUI application
 func (ti *Instance) openGUI() {
-	log.Infof("opening NordVPN GUI via %q", guiLaunchURI)
+	log.Infof("opening NordVPN GUI via %q", client.GUILaunchURI)
 	// #nosec G104 -- fire-and-forget analytics
 	ti.client.ReportUIEvent(context.Background(), &pb.UIEvent{
 		FormReference: pb.UIEvent_TRAY,
@@ -148,7 +137,7 @@ func (ti *Instance) openGUI() {
 		ItemType:      pb.UIEvent_CLICK,
 	})
 
-	if err := ti.openURI(guiLaunchURI); err != nil {
+	if err := ti.openURI(client.GUILaunchURI); err != nil {
 		log.Error("Failed to open GUI:", err)
 		ti.n.Alert("Failed to open the NordVPN app").Urgent().Show()
 	}
@@ -187,7 +176,7 @@ func (ti *Instance) watchGUIInstallation(ctx context.Context) {
 	}
 	defer watcher.Close()
 
-	available := isGUIAvailable()
+	available := client.IsGUIInstalled()
 	for {
 		select {
 		case <-ctx.Done():
@@ -197,10 +186,10 @@ func (ti *Instance) watchGUIInstallation(ctx context.Context) {
 			if !ok {
 				return
 			}
-			if filepath.Base(event.Name) != guiBinaryName {
+			if filepath.Base(event.Name) != client.GUIBinaryName {
 				continue
 			}
-			if now := isGUIAvailable(); now != available {
+			if now := client.IsGUIInstalled(); now != available {
 				available = now
 				ti.redraw(true)
 			}

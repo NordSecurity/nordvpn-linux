@@ -1116,20 +1116,13 @@ func (netw *Combined) setMesh(
 	routingRulesSet := false
 	defer func() {
 		if err != nil {
-			if routingRulesSet {
+			if routingRulesSet && !netw.isVpnSet {
 				if err := netw.policyRouter.CleanupRouting(); err != nil {
 					log.Error(err)
 				}
 			}
 
 			if err := netw.ipForwardSetter.Unset(); err != nil {
-				log.Error(err)
-			}
-
-			cfg := netw.fwConfig.CopyWith(
-				firewall.WithMeshnetInfo(nil),
-			)
-			if err := netw.configureFirewall(cfg); err != nil {
 				log.Error(err)
 			}
 
@@ -1144,6 +1137,35 @@ func (netw *Combined) setMesh(
 			if err := netw.mesh.Disable(); err != nil {
 				log.Error(err)
 			}
+
+			cfg := netw.fwConfig.CopyWith(
+				firewall.WithMeshnetInfo(nil),
+			)
+
+			// if nordlynx was used as vpnet, mesh.Enable already changed the interface IP
+			if netw.isVpnSet {
+				if tunnelIP, ok := netw.vpnet.Tun().IP(); ok {
+					cfg = cfg.CopyWith(
+						firewall.WithTunnelIP(tunnelIP),
+					)
+				}
+			}
+			if err := netw.configureFirewall(cfg); err != nil {
+				log.Error("failed to configure firewall after set mesh cleanup", err)
+			}
+
+			// meshnet failure must not break the VPN, restore its routes the same as unSetMesh
+			if netw.isVpnSet {
+				if err := netw.router.Flush(); err != nil {
+					log.Warn("flushing routes:", err)
+				}
+				if err := netw.addDefaultRoute(); err != nil {
+					log.Warn("adding default route:", err)
+				}
+				if netw.lastServer.DedicatedServer {
+					netw.setupDedicatedServerRoute()
+				}
+			}
 		}
 	}()
 
@@ -1156,7 +1178,8 @@ func (netw *Combined) setMesh(
 	}
 
 	if err = netw.mesh.Enable(self, privateKey); err != nil {
-		if netw.isVpnSet && !netw.mesh.IsActive() {
+		// only a tunnel shared with the VPN can be closed by meshnet
+		if netw.isVpnSet && netw.meshSharesVPNTunnel() && !netw.vpnet.IsActive() {
 			netw.isVpnSet = false // prevents already connected error
 			return meshnet.ErrTunnelClosed
 		}
@@ -1259,9 +1282,8 @@ func (netw *Combined) refresh(cfg mesh.MachineMap) error {
 		domainNames = []string{strings.TrimSuffix(cfg.Machine.Hostname, ".nord")}
 	}
 
-	//nolint:staticcheck
 	hosts := dns.Hosts{dns.Host{
-		IP:          cfg.Machine.Address,
+		IP:          cfg.Machine.Address, //nolint:staticcheck
 		FQDN:        hostName,
 		DomainNames: domainNames,
 	}}
@@ -1329,13 +1351,14 @@ func (netw *Combined) unSetMesh() error {
 		}
 	}
 
-	if err := netw.mesh.Disable(); err != nil {
-		return fmt.Errorf("disabling the meshnet: %w", err)
+	disableErr := netw.mesh.Disable()
+	if disableErr != nil {
+		disableErr = fmt.Errorf("disabling the meshnet: %w", disableErr)
 	}
 
 	if netw.isVpnSet {
 		if err := netw.addDefaultRoute(); err != nil {
-			return err
+			return errors.Join(disableErr, err)
 		}
 
 		// meshnet interface config sticks for the entire lifetime
@@ -1344,6 +1367,10 @@ func (netw *Combined) unSetMesh() error {
 		if netw.lastServer.DedicatedServer {
 			netw.setupDedicatedServerRoute()
 		}
+	}
+
+	if disableErr != nil {
+		return disableErr
 	}
 
 	netw.isMeshnetSet = false

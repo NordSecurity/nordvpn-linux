@@ -27,6 +27,7 @@ import (
 	"github.com/NordSecurity/nordvpn-linux/log"
 	"github.com/NordSecurity/nordvpn-linux/meshnet"
 	"github.com/NordSecurity/nordvpn-linux/network"
+	"github.com/NordSecurity/nordvpn-linux/snapconf"
 )
 
 const (
@@ -90,11 +91,14 @@ func (r *RPC) StartJobs(
 		log.Warn("job templates schedule error:", err)
 	}
 
-	if _, err := r.scheduler.NewJob(gocron.DurationJob(3*time.Hour),
-		gocron.NewTask(JobVersionCheck(r.dm, r.repo, r.statePublisher)),
-		gocron.WithName("job version"),
-		gocron.WithEventListeners(gocron.AfterJobRunsWithError(gocronErrorLogger))); err != nil {
-		log.Warn("job version schedule error:", err)
+	if !snapconf.IsUnderSnap() {
+		//snap informs users using different channel (snap store stable channels) about pending update
+		if _, err := r.scheduler.NewJob(gocron.DurationJob(3*time.Hour),
+			gocron.NewTask(JobVersionCheck(r.dm, r.repo, r.statePublisher)),
+			gocron.WithName("job version"),
+			gocron.WithEventListeners(gocron.AfterJobRunsWithError(gocronErrorLogger))); err != nil {
+			log.Warn("job version schedule error:", err)
+		}
 	}
 
 	if _, err := r.scheduler.NewJob(gocron.DurationJob(heartBeatPeriod),
@@ -400,8 +404,7 @@ func (r *RPC) doAutoConnect() error {
 
 	// TODO(LVPN-11319): remove ServerTag from config with v7
 	// Migration of deprecated groups failed at init
-	//nolint:staticcheck
-	if config.IsDeprecatedP2PGroup(cfg.AutoConnectData.Group) || serverpicker.IsP2PGroup(cfg.AutoConnectData.ServerTag, "") {
+	if config.IsDeprecatedP2PGroup(cfg.AutoConnectData.Group) || serverpicker.IsP2PGroup(cfg.AutoConnectData.ServerTag, "") { //nolint:staticcheck
 		// Try to migrate again
 		err := MigrateDeprecatedGroupsAutoconnect(r.cm)
 		if err != nil {
@@ -411,7 +414,7 @@ func (r *RPC) doAutoConnect() error {
 		// Cleanup for current connection
 		cfg.AutoConnectData.Group = config.ServerGroup_UNDEFINED
 		if cfg.AutoConnectData.Country == "" && cfg.AutoConnectData.City == "" {
-			cfg.AutoConnectData.ServerTag = ""
+			cfg.AutoConnectData.ServerTag = "" //nolint:staticcheck
 		}
 	}
 
