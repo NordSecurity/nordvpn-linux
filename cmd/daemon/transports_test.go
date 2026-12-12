@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/NordSecurity/nordvpn-linux/network"
 	"github.com/NordSecurity/nordvpn-linux/test/category"
 	"github.com/NordSecurity/nordvpn-linux/test/mock"
 
@@ -209,6 +210,20 @@ func TestResolverWrapper_ResolveDomainName(t *testing.T) {
 			expectedAddress:    "example.com",
 			expectedBackoff:    5 * time.Minute,
 			expectedBackoffSet: true,
+		},
+		{
+			name:            "no route leaves internal DNS available",
+			resolverErr:     fmt.Errorf("lookup: %w", network.ErrNoRoute),
+			domain:          "example.com",
+			expectedAddress: "example.com",
+		},
+		{
+			name:            "no route preserves expired backoff",
+			resolverErr:     network.ErrNoRoute,
+			initialBackoff:  5 * time.Minute,
+			domain:          "example.com",
+			expectedAddress: "example.com",
+			expectedBackoff: 5 * time.Minute,
 		},
 		{
 			name:               "backoff escalates 5 to 30 on failure",

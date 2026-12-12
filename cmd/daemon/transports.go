@@ -127,8 +127,8 @@ func (r *resolverWithBackoff) unsetBackoff() {
 }
 
 // resolveDomainName resolves domain via the internal resolver, applying the
-// backoff and killswitch rules:
-//   - a backoff of 5 => 30 => 60 will be set after DNS resolution failures
+// backoff rules:
+//   - a backoff of 5 => 30 => 60 will be set after DNS resolution failures, except NXDOMAIN and local routing errors
 func (r *resolverWithBackoff) resolveDomainName(ctx context.Context, domain string) (string, error) {
 	inBackoff := r.isInBackoffModeThreadSafe()
 
@@ -141,6 +141,10 @@ func (r *resolverWithBackoff) resolveDomainName(ctx context.Context, domain stri
 		var dnsErr *net.DNSError
 		if errors.As(err, &dnsErr) && dnsErr.IsNotFound {
 			return "", fmt.Errorf("resolving DNS: %w", err)
+		}
+
+		if errors.Is(err, network.ErrNoRoute) {
+			return domain, nil
 		}
 
 		// only set backoff if it was not set(or the previous backoff has expired) so that it won't be saturated by

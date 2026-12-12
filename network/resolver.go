@@ -2,6 +2,7 @@ package network
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/netip"
 	"sync"
@@ -13,6 +14,9 @@ import (
 	"github.com/NordSecurity/nordvpn-linux/events"
 	"github.com/NordSecurity/nordvpn-linux/log"
 )
+
+// ErrNoRoute means that every internal DNS dial failed at the local routing stage.
+var ErrNoRoute = errors.New("no route to internal DNS")
 
 // Resolver is a DNSResolver implementation marking with FWMARK the socket for each DHCP
 type Resolver struct {
@@ -53,16 +57,17 @@ type DNSResolver interface {
 
 func (r *Resolver) Resolve(ctx context.Context, domain string) ([]netip.Addr, error) {
 	nameservers := r.servers.Get(false)
-	return r.resolveWithNameservers(ctx, domain, FilterInvalidIPs(nameservers), "udp")
+	return r.resolveWithNameservers(ctx, domain, FilterInvalidIPs(nameservers), dialNameserver)
 }
 
-func (r *Resolver) resolveWithNameservers(ctx context.Context, domain string, nameservers []string, protocol string) ([]netip.Addr, error) {
+func (r *Resolver) resolveWithNameservers(ctx context.Context, domain string, nameservers []string, dial dnsDial) ([]netip.Addr, error) {
 	r.Lock()
 	defer r.Unlock()
 
 	// get the addresses from DNS
 	var ipAddrs []netip.Addr
 	var err error
+	allNoRoute := true
 	for _, nameserver := range nameservers {
 		var fwmark = r.fwmark
 		if r.isVpnConnected.Load() {
@@ -71,7 +76,9 @@ func (r *Resolver) resolveWithNameservers(ctx context.Context, domain string, na
 		}
 
 		resolveCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
-		ipAddrs, err = lookupAddress(resolveCtx, domain, nameserver, protocol, fwmark)
+		var noRoute bool
+		ipAddrs, noRoute, err = lookupAddress(resolveCtx, domain, nameserver, dial, fwmark)
+		allNoRoute = allNoRoute && noRoute
 		cancel()
 
 		if err == nil {
@@ -79,6 +86,9 @@ func (r *Resolver) resolveWithNameservers(ctx context.Context, domain string, na
 		}
 	}
 	if err != nil {
+		if allNoRoute {
+			return nil, fmt.Errorf("looking address up: %w: %w", ErrNoRoute, err)
+		}
 		return nil, fmt.Errorf("looking address up: %w", err)
 	}
 	return ipAddrs, nil

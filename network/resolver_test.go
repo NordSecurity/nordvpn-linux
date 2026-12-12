@@ -2,10 +2,14 @@ package network
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"net"
 	"net/netip"
+	"os"
 	"os/exec"
 	"strings"
+	"syscall"
 	"testing"
 
 	"github.com/NordSecurity/nordvpn-linux/daemon/dns"
@@ -100,12 +104,12 @@ func TestResolver(t *testing.T) {
 	assert.True(t, ok)
 
 	dnsRequestAreBlocked := func() {
-		_, err := resolver.resolveWithNameservers(context.Background(), domainName, []string{dnsAddr}, "udp")
+		_, err := resolver.resolveWithNameservers(context.Background(), domainName, []string{dnsAddr}, dialNameserver)
 		assert.Error(t, err, "check that nft blocks all")
 	}
 
 	dnsRequestWork := func() {
-		ips, err := resolver.resolveWithNameservers(context.Background(), domainName, []string{dnsAddr}, "udp")
+		ips, err := resolver.resolveWithNameservers(context.Background(), domainName, []string{dnsAddr}, dialNameserver)
 		assert.NoError(t, err, "response received when fwmark is used")
 		assert.Equal(t, ipAddress, ips[0])
 	}
@@ -139,4 +143,71 @@ func configureNft(cmd string) error {
 		return fmt.Errorf("nft failed: %v\noutput:\n%s", err, string(out))
 	}
 	return nil
+}
+
+func TestResolverNoRoute(t *testing.T) {
+	category.Set(t, category.Unit)
+
+	tests := []struct {
+		name            string
+		dialErrs        []error
+		expectedNoRoute bool
+	}{
+		{
+			name:            "network unreachable",
+			dialErrs:        []error{syscall.ENETUNREACH},
+			expectedNoRoute: true,
+		},
+		{
+			name:            "host unreachable",
+			dialErrs:        []error{syscall.EHOSTUNREACH},
+			expectedNoRoute: true,
+		},
+		{
+			name:            "address unavailable",
+			dialErrs:        []error{syscall.EADDRNOTAVAIL},
+			expectedNoRoute: true,
+		},
+		{
+			name:            "no route to either server",
+			dialErrs:        []error{syscall.ENETUNREACH, syscall.EHOSTUNREACH},
+			expectedNoRoute: true,
+		},
+		{
+			name:            "timeout then no route",
+			dialErrs:        []error{os.ErrDeadlineExceeded, syscall.ENETUNREACH},
+			expectedNoRoute: false,
+		},
+		{
+			name:            "no route then timeout",
+			dialErrs:        []error{syscall.ENETUNREACH, os.ErrDeadlineExceeded},
+			expectedNoRoute: false,
+		},
+		{
+			name:            "permission denied",
+			dialErrs:        []error{syscall.EACCES},
+			expectedNoRoute: false,
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			var nameservers []string
+			failures := make(map[string]error)
+			for i, failure := range test.dialErrs {
+				addr := fmt.Sprintf("192.0.2.%d", i+1)
+				nameservers = append(nameservers, addr)
+				failures[addr] = failure
+			}
+			dial := func(_ context.Context, server string, _ uint32) (net.Conn, error) {
+				return nil, &net.OpError{Op: "dial", Net: "udp", Err: os.NewSyscallError("connect", failures[server])}
+			}
+			_, err := (&Resolver{}).resolveWithNameservers(
+				context.Background(), "resolver-test.example.", nameservers, dial)
+			assert.Error(t, err)
+			assert.Equal(t, test.expectedNoRoute, errors.Is(err, ErrNoRoute))
+			var dnsErr *net.DNSError
+			assert.ErrorAs(t, err, &dnsErr)
+		})
+	}
 }
