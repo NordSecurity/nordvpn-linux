@@ -7,8 +7,11 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
+	"unicode"
 
 	"github.com/NordSecurity/nordvpn-linux/internal"
+	"github.com/NordSecurity/nordvpn-linux/log"
 )
 
 var (
@@ -50,6 +53,15 @@ var (
 	ErrTooManyRequests = errors.New(http.StatusText(http.StatusTooManyRequests))
 	// ErrServerInternal is returned for 500 HTTP responses.
 	ErrServerInternal = errors.New(http.StatusText(http.StatusInternalServerError))
+	// ErrUnexpectedStatusCode is returned for status codes the API never legitimately sends.
+	ErrUnexpectedStatusCode = errors.New("unexpected HTTP status code")
+)
+
+const (
+	// maxStatusCode is the highest status code the API can legitimately return.
+	maxStatusCode = 599
+	// maxAPIErrorMessageLen caps the length of error messages from API.
+	maxAPIErrorMessageLen = 256
 )
 
 const (
@@ -102,7 +114,11 @@ const NoAcceptedErrorCode = -1
 //
 // acceptedCode will be ignored if set to -1.
 func extractError(resp *http.Response, acceptedCode int) error {
-	if resp.StatusCode < 400 {
+	if resp.StatusCode < http.StatusOK || resp.StatusCode > maxStatusCode {
+		return fmt.Errorf("%w: %d", ErrUnexpectedStatusCode, resp.StatusCode)
+	}
+
+	if resp.StatusCode < http.StatusBadRequest {
 		return nil
 	}
 
@@ -131,6 +147,8 @@ func extractError(resp *http.Response, acceptedCode int) error {
 	if acceptedCode != -1 && resp.StatusCode == acceptedCode {
 		resp.Body = io.NopCloser(bytes.NewBuffer(body))
 	}
+
+	info.Errors.Message = sanitizeErrorMessage(info.Errors.Message)
 
 	switch resp.StatusCode {
 	case http.StatusBadRequest:
@@ -164,6 +182,24 @@ func extractError(resp *http.Response, acceptedCode int) error {
 		status := http.StatusText(resp.StatusCode)
 		return internal.NewCodedError(info.Errors.Code, info.Errors.Message, errors.New(status))
 	}
+}
+
+func sanitizeErrorMessage(msg string) string {
+	var b strings.Builder
+	count := 0
+	for _, r := range msg {
+		if !unicode.IsPrint(r) {
+			continue
+		}
+		if count == maxAPIErrorMessageLen {
+			b.WriteString("...")
+			log.Warn("HTTP error message is too long, message was truncated", b.String())
+			break
+		}
+		b.WriteRune(r)
+		count++
+	}
+	return b.String()
 }
 
 func extractErrorForLogin(info apiError) error {

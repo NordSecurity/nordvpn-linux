@@ -104,6 +104,9 @@
     "code_3068_title": "Here's what to know",
     "code_3068_msg": "Auto-connect is set to a dedicated server, which only works with NordLynx. To use a different protocol, choose another auto-connect location or turn off auto-connect first.",
 
+    "code_3071_title": "Here's what to know",
+    "code_3071_msg": "Post-quantum encryption is not compatible with Dedicated Server.",
+
     "code_3080_title": "Here's what to know",
     "code_3080_msg": "Auto-connect is set to obfuscated servers, which only work with NordWhisper. To use a different protocol, choose another auto-connect location or turn off auto-connect first.",
 

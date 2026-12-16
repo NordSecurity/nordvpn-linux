@@ -2393,3 +2393,140 @@ func subscription(id int64, interval int64, unit string) core.PurchaseSubscripti
 func plan(id int64, planType string) core.PurchasePlan {
 	return core.PurchasePlan{ID: id, Type: planType}
 }
+
+func TestInitUserPreferences_SetsPostQuantumMetaOnFirstConsent(t *testing.T) {
+	category.Set(t, category.Unit)
+
+	tests := []struct {
+		name        string
+		consent     config.AnalyticsConsent
+		pqEnabled   bool
+		retCode     uint32
+		expectMetas []string
+		expectErr   bool
+	}{
+		{name: "first consent", consent: config.ConsentUndefined, pqEnabled: true, expectMetas: []string{"pq_on_by_default"}},
+		{name: "first consent with post-quantum off", consent: config.ConsentUndefined, pqEnabled: false, expectMetas: nil},
+		{name: "consent granted earlier", consent: config.ConsentGranted, pqEnabled: true, expectMetas: nil},
+		{name: "consent denied earlier", consent: config.ConsentDenied, pqEnabled: true, expectMetas: nil},
+		{name: "moose error", consent: config.ConsentUndefined, pqEnabled: true, retCode: 12, expectMetas: []string{"pq_on_by_default"}, expectErr: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var gotMeta []string
+			sub := NewSubscriber("", nil, nil, nil, config.BuildTarget{}, sysinfo.HostInfo{}, "", "", "", nil)
+			sub.mooseFuncs.setPostQuantumMeta = func(meta string) uint32 {
+				gotMeta = append(gotMeta, meta)
+				return tt.retCode
+			}
+			cfg := mock.NewMockConfigManager().Cfg
+			cfg.AnalyticsConsent = tt.consent
+			cfg.AutoConnectData.PostquantumVpn = tt.pqEnabled
+
+			err := sub.initUserPreferences(*cfg)
+
+			assert.DeepEqual(t, tt.expectMetas, gotMeta)
+			assert.Equal(t, tt.expectErr, err != nil)
+		})
+	}
+}
+
+func TestInitContext_DoesNotReturnUserPreferenceErrors(t *testing.T) {
+	category.Set(t, category.Unit)
+
+	var gotMeta []string
+	sub := NewSubscriber("", nil, nil, nil, config.BuildTarget{}, sysinfo.HostInfo{OSPrettyName: "Ubuntu"}, "", "", "", nil)
+	sub.mooseFuncs.setPostQuantumMeta = func(meta string) uint32 {
+		gotMeta = append(gotMeta, meta)
+		return 12
+	}
+	cfg := mock.NewMockConfigManager().Cfg
+	cfg.AnalyticsConsent = config.ConsentUndefined
+	cfg.AutoConnectData.PostquantumVpn = true
+	cfg.VPNProtocol = config.VPNProtocol_VPN_PROTOCOL_NORDLYNX
+
+	err := sub.initContext(*cfg, config.ConsentGranted)
+
+	assert.DeepEqual(t, []string{"pq_on_by_default"}, gotMeta)
+	assert.NilError(t, err, "Init must not fail on a preference error, or consent would not be saved")
+}
+
+func TestInitContext_SetsFirewallPreferenceFromConfig(t *testing.T) {
+	category.Set(t, category.Unit)
+
+	tests := []struct {
+		name     string
+		firewall bool
+	}{
+		{name: "firewall on", firewall: true},
+		{name: "firewall off", firewall: false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var gotFirewall []bool
+			sub := NewSubscriber("", nil, nil, nil, config.BuildTarget{}, sysinfo.HostInfo{OSPrettyName: "Ubuntu"}, "", "", "", nil)
+			sub.mooseFuncs.setFirewallUserPreference = func(enabled bool) uint32 {
+				gotFirewall = append(gotFirewall, enabled)
+				return 0
+			}
+			cfg := mock.NewMockConfigManager().Cfg
+			cfg.Firewall = tt.firewall
+			cfg.VPNProtocol = config.VPNProtocol_VPN_PROTOCOL_NORDLYNX
+
+			err := sub.initContext(*cfg, config.ConsentGranted)
+
+			assert.NilError(t, err)
+			assert.DeepEqual(t, []bool{tt.firewall}, gotFirewall)
+		})
+	}
+}
+
+func TestNotifyDefaults_SetsPostQuantumMeta(t *testing.T) {
+	category.Set(t, category.Unit)
+
+	tests := []struct {
+		name        string
+		pqEnabled   bool
+		loadErr     error
+		retCode     uint32
+		expectMetas []string
+		expectErr   bool
+	}{
+		{name: "meta set", pqEnabled: true, retCode: 0, expectMetas: []string{"pq_on_by_default"}},
+		{name: "moose error", pqEnabled: true, retCode: 12, expectMetas: []string{"pq_on_by_default"}, expectErr: true},
+		{name: "post-quantum off", pqEnabled: false, expectMetas: nil},
+		{name: "config load error", pqEnabled: true, loadErr: errors.New("load failed"), expectMetas: nil, expectErr: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var gotMeta []string
+			cm := mock.NewMockConfigManager()
+			cm.Cfg.AutoConnectData.PostquantumVpn = tt.pqEnabled
+			cm.LoadErr = tt.loadErr
+			sub := NewSubscriber("", nil, nil, nil, config.BuildTarget{}, sysinfo.HostInfo{}, "", "", "", nil)
+			sub.config = cm
+			sub.mooseFuncs.setPostQuantumMeta = func(meta string) uint32 {
+				gotMeta = append(gotMeta, meta)
+				return tt.retCode
+			}
+
+			err := sub.NotifyDefaults(nil)
+
+			assert.DeepEqual(t, tt.expectMetas, gotMeta)
+			assert.Equal(t, tt.expectErr, err != nil)
+		})
+	}
+}
+
+func TestNotifyHeartBeat_BeforeInitDoesNotMarkInitialHeartbeatSent(t *testing.T) {
+	category.Set(t, category.Unit)
+
+	sub := NewSubscriber("", nil, nil, nil, config.BuildTarget{}, sysinfo.HostInfo{}, "", "", "", nil)
+
+	assert.NilError(t, sub.NotifyHeartBeat(time.Minute))
+
+	assert.Equal(t, false, sub.initialHeartbeatSent)
+}

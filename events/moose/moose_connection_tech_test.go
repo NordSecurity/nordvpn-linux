@@ -20,6 +20,7 @@ type techContextRecorder struct {
 	currentTech   []moose.NordvpnappVpnConnectionTechnology
 	userPrefProto []moose.NordvpnappVpnConnectionProtocol
 	currentProto  []moose.NordvpnappVpnConnectionProtocol
+	userPrefPq    bool
 }
 
 func newTechTestSubscriber() (*Subscriber, *techContextRecorder) {
@@ -66,6 +67,10 @@ func newTechTestSubscriber() (*Subscriber, *techContextRecorder) {
 		r.currentProto = append(r.currentProto, v)
 		return 0
 	}
+	sub.mooseFuncs.setUserPrefPostquantum = func(v bool) uint32 {
+		r.userPrefPq = v
+		return 0
+	}
 	return sub, r
 }
 
@@ -83,8 +88,10 @@ func TestNotifyVPNProtocol_Disconnected_ReportsEffectiveState(t *testing.T) {
 	tests := []struct {
 		name        string
 		vpnProtocol config.VPNProtocol
+		pq          bool
 	}{
 		{name: "nordlynx", vpnProtocol: config.VPNProtocol_VPN_PROTOCOL_NORDLYNX},
+		{name: "nordlynx pq", vpnProtocol: config.VPNProtocol_VPN_PROTOCOL_NORDLYNX, pq: true},
 		{name: "openvpn udp", vpnProtocol: config.VPNProtocol_VPN_PROTOCOL_OPENVPN_UDP},
 		{name: "openvpn tcp", vpnProtocol: config.VPNProtocol_VPN_PROTOCOL_OPENVPN_TCP},
 		{name: "nordwhisper", vpnProtocol: config.VPNProtocol_VPN_PROTOCOL_NORDWHISPER},
@@ -94,15 +101,16 @@ func TestNotifyVPNProtocol_Disconnected_ReportsEffectiveState(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			sub, rec := newTechTestSubscriber()
 
-			err := sub.NotifyVPNProtocol(tt.vpnProtocol)
+			err := sub.NotifyVPNProtocol(events.VPNProtocolPair{Protocol: tt.vpnProtocol, IsPostQuantum: tt.pq})
 
 			assert.NilError(t, err)
-			wantTech := connectionTechnologyToInternalType(tt.vpnProtocol)
+			wantTech := connectionTechnologyToInternalType(tt.vpnProtocol, tt.pq)
 			wantProto := connectionProtocolToInternalType(tt.vpnProtocol)
 			assert.DeepEqual(t, []moose.NordvpnappVpnConnectionTechnology{wantTech}, rec.userPrefTech)
 			assert.DeepEqual(t, []moose.NordvpnappVpnConnectionTechnology{wantTech}, rec.currentTech)
 			assert.DeepEqual(t, []moose.NordvpnappVpnConnectionProtocol{wantProto}, rec.userPrefProto)
 			assert.DeepEqual(t, []moose.NordvpnappVpnConnectionProtocol{wantProto}, rec.currentProto)
+			assert.Equal(t, tt.pq, rec.userPrefPq)
 		})
 	}
 }
@@ -111,7 +119,7 @@ func TestNotifyVPNProtocol_Unspecified_ReturnsError(t *testing.T) {
 	category.Set(t, category.Unit)
 	sub, rec := newTechTestSubscriber()
 
-	err := sub.NotifyVPNProtocol(config.VPNProtocol_VPN_PROTOCOL_UNSPECIFIED)
+	err := sub.NotifyVPNProtocol(events.VPNProtocolPair{Protocol: config.VPNProtocol_VPN_PROTOCOL_UNSPECIFIED, IsPostQuantum: false})
 
 	assert.ErrorIs(t, err, errUnknownVPNProtocol)
 	assert.Equal(t, 0, len(rec.userPrefTech))
@@ -159,7 +167,7 @@ func TestNotifyVPNProtocol_MeshnetPeerOnly_IsNotDeferred(t *testing.T) {
 	sub, rec := newTechTestSubscriber()
 	assert.NilError(t, sub.NotifyConnect(events.DataConnect{EventStatus: events.StatusSuccess, IsMeshnetPeer: true}))
 
-	assert.NilError(t, sub.NotifyVPNProtocol(config.VPNProtocol_VPN_PROTOCOL_NORDWHISPER))
+	assert.NilError(t, sub.NotifyVPNProtocol(events.VPNProtocolPair{Protocol: config.VPNProtocol_VPN_PROTOCOL_NORDWHISPER, IsPostQuantum: false}))
 
 	assert.DeepEqual(t,
 		[]moose.NordvpnappVpnConnectionTechnology{moose.NordvpnappVpnConnectionTechnologyNordwhisper},
@@ -174,11 +182,11 @@ func TestVPNProtocolChangeWhileConnected_ReportedOnNextConnect(t *testing.T) {
 	udp := moose.NordvpnappVpnConnectionProtocolUdp
 	webtunnel := moose.NordvpnappVpnConnectionProtocolWebtunnel
 
-	assert.NilError(t, sub.NotifyVPNProtocol(config.VPNProtocol_VPN_PROTOCOL_OPENVPN_UDP))
+	assert.NilError(t, sub.NotifyVPNProtocol(events.VPNProtocolPair{Protocol: config.VPNProtocol_VPN_PROTOCOL_OPENVPN_UDP, IsPostQuantum: false}))
 
 	connectVPN(t, sub, config.VPNProtocol_VPN_PROTOCOL_OPENVPN_UDP)
 
-	assert.NilError(t, sub.NotifyVPNProtocol(config.VPNProtocol_VPN_PROTOCOL_NORDWHISPER))
+	assert.NilError(t, sub.NotifyVPNProtocol(events.VPNProtocolPair{Protocol: config.VPNProtocol_VPN_PROTOCOL_NORDWHISPER, IsPostQuantum: false}))
 	assert.DeepEqual(t, []moose.NordvpnappVpnConnectionProtocol{udp, udp}, rec.currentProto)
 	assert.Equal(t, 2, len(rec.userPrefTech))
 	assert.Equal(t, 2, len(rec.userPrefProto))

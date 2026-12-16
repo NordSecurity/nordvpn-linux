@@ -74,7 +74,7 @@ func generateConfigFile(protocol config.VPNProtocol, serverIP netip.Addr) error 
 		return fmt.Errorf("generating OpenVPN config: %w", err)
 	}
 
-	//TODO: LVPN-9393 to decide if this bit of configuration is needed at all
+	// TODO: LVPN-9393 to decide if this bit of configuration is needed at all
 	if err := addExtraParameters(out, serverIP, protocol); err != nil {
 		return fmt.Errorf("adding extra parameters to OpenVPN config: %w", err)
 	}
@@ -112,7 +112,8 @@ func generateConfig(serverIP netip.Addr, identifier openvpnID, xsl []byte) ([]by
 	return out, nil
 }
 
-// applyXSLTWithXsltproc runs `xsltproc --nonet` on xslBytes + xmlBytes and returns the transform's stdout.
+// applyXSLTWithXsltproc runs `xsltproc` on xslBytes + xmlBytes
+// and returns the transform's stdout.
 func applyXSLTWithXsltproc(xslBytes, xmlBytes []byte) ([]byte, error) {
 	tmpdir, err := os.MkdirTemp("", "xsltproc-*")
 	if err != nil {
@@ -132,7 +133,7 @@ func applyXSLTWithXsltproc(xslBytes, xmlBytes []byte) ([]byte, error) {
 
 	// NOTE: We are calling a binary here instead of using libraries, because the libs
 	// are bindings for old libxml which on newer distributions is not available.
-	cmd := exec.Command("xsltproc", "--nonet", xslPath, xmlPath) // #nosec G204
+	cmd := exec.Command("xsltproc", "--nonet", "--nowrite", "--nomkdir", xslPath, xmlPath) // #nosec G204
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr

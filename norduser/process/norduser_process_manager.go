@@ -25,7 +25,7 @@ func NewNorduserProcessClient(uid uint32) *NorduserProcessClient {
 	}
 }
 
-func GetNorduserClientConnection(uid int) (*grpc.ClientConn, error) {
+func GetNorduserClientConnection(uid uint32) (*grpc.ClientConn, error) {
 	socket := internal.GetNorduserdSocket(uid)
 	if snapconf.IsUnderSnap() {
 		socket = internal.GetNorduserSocketSnap(uid)
@@ -46,7 +46,7 @@ func GetNorduserClientConnection(uid int) (*grpc.ClientConn, error) {
 }
 
 func (n *NorduserProcessClient) Ping(nowait bool) error {
-	clientConn, err := GetNorduserClientConnection(int(n.uid))
+	clientConn, err := GetNorduserClientConnection(n.uid)
 	if err != nil {
 		return fmt.Errorf("failed to initialize the connection: %w", err)
 	}
@@ -63,7 +63,7 @@ func (n *NorduserProcessClient) Ping(nowait bool) error {
 }
 
 func (n *NorduserProcessClient) Stop(disable bool) error {
-	clientConn, err := GetNorduserClientConnection(int(n.uid))
+	clientConn, err := GetNorduserClientConnection(n.uid)
 	if err != nil {
 		return fmt.Errorf("failed to initialize the connection: %w", err)
 	}
@@ -80,7 +80,7 @@ func (n *NorduserProcessClient) Stop(disable bool) error {
 }
 
 func (n *NorduserProcessClient) Restart() error {
-	clientConn, err := GetNorduserClientConnection(int(n.uid))
+	clientConn, err := GetNorduserClientConnection(n.uid)
 	if err != nil {
 		return fmt.Errorf("failed to initialize the connection: %w", err)
 	}

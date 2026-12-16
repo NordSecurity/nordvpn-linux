@@ -88,7 +88,7 @@ func (ti *Instance) connectionResultAlert(out *pb.Payload) *alert.AlertBuilder {
 	case internal.CodeDedicatedServersSessionMaxLimitReached:
 		return ti.n.Alert(cli.DedicatedServersConnectionLimitReached).Urgent()
 	case internal.CodeDedicatedServersPq:
-		return ti.n.Alert(internal.ServerUnavailableErrorMessage).Urgent()
+		return ti.n.Alert(cli.DedicatedServerPQMessage).Urgent()
 	case internal.CodeConnectionLimitReached:
 		return ti.n.Alert(client.ENSConnectionLimitReached(core.TrayAppID)).
 			Summary(client.ENSConnectionLimitReachedSummary).

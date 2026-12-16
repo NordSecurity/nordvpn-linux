@@ -337,6 +337,51 @@ func TestOAuth2_Token(t *testing.T) {
 	}
 }
 
+func TestOAuth2_ErrorResponsesAreValidated(t *testing.T) {
+	category.Set(t, category.Unit)
+
+	errorFixture, err := os.ReadFile("testdata/token_400.json")
+	require.NoError(t, err)
+
+	tests := []struct {
+		name string
+		call func(*OAuth2) error
+	}{
+		{
+			name: "login",
+			call: func(api *OAuth2) error {
+				_, err := api.Login(true)
+				return err
+			},
+		},
+		{
+			name: "token",
+			call: func(api *OAuth2) error {
+				_, err := api.Token("exchange")
+				return err
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+				rw.WriteHeader(http.StatusBadRequest)
+				rw.Write(errorFixture)
+			}))
+			defer server.Close()
+
+			validatorErr := errors.New("signature mismatch")
+			spy := &spyValidator{err: validatorErr}
+			err := tt.call(NewOAuth2(http.DefaultClient, server.URL, spy))
+
+			assert.ErrorIs(t, err, validatorErr)
+			assert.NotErrorIs(t, err, ErrBadRequest)
+			assert.Equal(t, http.StatusBadRequest, spy.calledWith.code)
+			assert.Equal(t, errorFixture, spy.calledWith.body)
+		})
+	}
+}
+
 type spyValidator struct {
 	err        error
 	calledWith calledWith

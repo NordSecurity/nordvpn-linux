@@ -9,9 +9,13 @@ RUN apt-get update && \
   git \
   file
 
+ARG SNAPCRAFT_TAG=8.14.5
+ARG SNAPCRAFT_SHA=f725c11628cbef30cb1279a917c0c76c615c2640
+# Hash checking the tag
+RUN git clone --depth=1 --branch ${SNAPCRAFT_TAG} https://github.com/canonical/snapcraft.git /tmp/snapcraft-src \
+  && test "$(git -C /tmp/snapcraft-src rev-parse HEAD)" = "$SNAPCRAFT_SHA"
 # Put the missing Snapcraft extension assets where the extension expects them
-RUN git clone --depth=1 https://github.com/canonical/snapcraft.git /tmp/snapcraft-src \
- && mkdir -p /usr/share/snapcraft/extensions \
+RUN mkdir -p /usr/share/snapcraft/extensions \
  && cp -a /tmp/snapcraft-src/extensions/* /usr/share/snapcraft/extensions/ \
  && rm -rf /tmp/snapcraft-src
 

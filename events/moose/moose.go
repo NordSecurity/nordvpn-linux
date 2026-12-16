@@ -49,6 +49,9 @@ import (
 // constant with a typed enum comparison.
 const dedicatedIPGroupTitle = "Dedicated IP"
 
+// pqOnByDefaultMeta is set when post-quantum came on with the defaults (fresh install or reset)
+const pqOnByDefaultMeta = "pq_on_by_default"
+
 type (
 	mooseConsentFunc                      func(moose.UserConsent) uint32
 	mooseSetConsentIntoContextFunc        func(moose.NordvpnappConsentLevel) uint32
@@ -94,6 +97,7 @@ type (
 	mooseSetUserPrefServerCountryFunc func(string) uint32
 	mooseSetUserPrefServerCityFunc    func(string) uint32
 	mooseSetUserPrefServerGroupFunc   func(moose.NordvpnappServerGroup) uint32
+	mooseSetUserPrefPostquantumFunc   func(bool) uint32
 	mooseSetConnectionPreferenceFunc  func(moose.NordvpnappConnectionPreference) uint32
 	mooseSetAutoConnectTypeFunc       func(moose.NordvpnappVpnAutoConnectType) uint32
 	// technology / protocol context setters (user preference and current state)
@@ -101,6 +105,8 @@ type (
 	mooseSetProtocolFunc   func(moose.NordvpnappVpnConnectionProtocol) uint32
 
 	mooseSetIsLoggedInCurrentStateFunc func(bool) uint32
+	mooseSetPostQuantumMetaFunc        func(string) uint32
+	mooseSetFirewallUserPrefFunc       func(bool) uint32
 )
 
 type mooseFunctions struct {
@@ -134,6 +140,7 @@ type mooseFunctions struct {
 	setUserPrefServerCountry        mooseSetUserPrefServerCountryFunc
 	setUserPrefServerCity           mooseSetUserPrefServerCityFunc
 	setUserPrefServerGroup          mooseSetUserPrefServerGroupFunc
+	setUserPrefPostquantum          mooseSetUserPrefPostquantumFunc
 	setUserPrefConnectionPreference mooseSetConnectionPreferenceFunc
 	setUserPrefAutoConnectType      mooseSetAutoConnectTypeFunc
 	// technology / protocol
@@ -143,6 +150,8 @@ type mooseFunctions struct {
 	setProtocolCurrentState     mooseSetProtocolFunc
 
 	setIsLoggedInCurrentState mooseSetIsLoggedInCurrentStateFunc
+	setPostQuantumMeta        mooseSetPostQuantumMetaFunc
+	setFirewallUserPreference mooseSetFirewallUserPrefFunc
 }
 
 // Subscriber listen events, send to moose engine
@@ -160,16 +169,16 @@ type Subscriber struct {
 	connectionStartTime              time.Time
 	connectionToMeshnetPeer          bool
 	connectionToSensitiveServerGroup bool
-	// configuredVPNProtocol is what the settings tell the next connect will use.
-	// connectedVPNProtocol is what the live VPN tunnel uses. Unspecified while disconnected.
-	configuredVPNProtocol config.VPNProtocol
-	connectedVPNProtocol  config.VPNProtocol
-	initialHeartbeatSent  bool
-	mooseFuncs            mooseFunctions
-	httpClient            *http.Client
-	mux                   sync.RWMutex
-	isInitialized         atomic.Bool
-	configChangeHandlers  []configChangeHandler
+	// configuredVPNProtocolPair is what the settings tell the next connect will use.
+	// connectedVPNProtocolPair is what the live VPN tunnel uses. Unspecified while disconnected.
+	configuredVPNProtocolPair events.VPNProtocolPair
+	connectedVPNProtocolPair  events.VPNProtocolPair
+	initialHeartbeatSent      bool
+	mooseFuncs                mooseFunctions
+	httpClient                *http.Client
+	mux                       sync.RWMutex
+	isInitialized             atomic.Bool
+	configChangeHandlers      []configChangeHandler
 }
 
 func NewSubscriber(
@@ -226,6 +235,7 @@ func NewSubscriber(
 			setUserPrefServerCountry:        moose.NordvpnappSetContextApplicationNordvpnappConfigUserPreferencesServerCountry,
 			setUserPrefServerCity:           moose.NordvpnappSetContextApplicationNordvpnappConfigUserPreferencesServerCity,
 			setUserPrefServerGroup:          moose.NordvpnappSetContextApplicationNordvpnappConfigUserPreferencesServerGroup,
+			setUserPrefPostquantum:          moose.NordvpnappSetContextApplicationNordvpnappConfigUserPreferencesPostQuantumEnabledValue,
 			setUserPrefConnectionPreference: moose.NordvpnappSetContextApplicationNordvpnappConfigUserPreferencesConnectionPreference,
 			setUserPrefAutoConnectType:      moose.NordvpnappSetContextApplicationNordvpnappConfigUserPreferencesAutoConnectTypeValue,
 			setTechnologyUserPreference:     moose.NordvpnappSetContextApplicationNordvpnappConfigUserPreferencesTechnologyValue,
@@ -233,6 +243,8 @@ func NewSubscriber(
 			setProtocolUserPreference:       moose.NordvpnappSetContextApplicationNordvpnappConfigUserPreferencesProtocolValue,
 			setProtocolCurrentState:         moose.NordvpnappSetContextApplicationNordvpnappConfigCurrentStateProtocolValue,
 			setIsLoggedInCurrentState:       moose.NordvpnappSetContextApplicationNordvpnappConfigCurrentStateIsLoggedIn,
+			setPostQuantumMeta:              moose.NordvpnappSetContextApplicationNordvpnappConfigUserPreferencesPostQuantumEnabledMeta,
+			setFirewallUserPreference:       moose.NordvpnappSetContextApplicationNordvpnappConfigUserPreferencesFirewallEnabledValue,
 		},
 	}
 	// Add more handlers here as needed
@@ -421,11 +433,39 @@ func (s *Subscriber) initContext(cfg config.Config, consent config.AnalyticsCons
 	e.Add("setting real time protection user preferences", s.response(s.mooseFuncs.setRTPUserPreference(cfg.AutoConnectData.RealTimeProtection)))
 	e.Add("cleaning up virtual server location", s.response(moose.NordvpnappUnsetContextApplicationNordvpnappConfigUserPreferencesVirtualServerEnabledValue()))
 	e.AddWithoutMessage(setUserConsentLevelIntoContext(s, consent))
-	e.AddWithoutMessage(s.NotifyFirewall(true))
 	e.AddWithoutMessage(s.initVPNProtocol(cfg))
 	e.AddWithoutMessage(s.handleTokenRenewDateChange(nil, &cfg))
 	e.AddWithoutMessage(s.reportAutoConnectTarget(cfg.AutoConnectData))
+	// just log it, because if Init fails, the caller would skip enabling analytics and saving consent
+	if err := s.initUserPreferences(cfg); err != nil {
+		log.Moose.Warn("setting user preferences from config:", err)
+	}
 
+	return e.Err()
+}
+
+// initUserPreferences copies the user preferences from cfg into moose.
+// The daemon publishes its settings before Init, and moose drops anything sent that early.
+func (s *Subscriber) initUserPreferences(cfg config.Config) error {
+	var e AccError
+	e.AddWithoutMessage(s.NotifyKillswitch(cfg.KillSwitch))
+	e.AddWithoutMessage(s.NotifyFirewall(cfg.Firewall))
+	e.AddWithoutMessage(s.NotifyRouting(cfg.Routing.Get()))
+	e.AddWithoutMessage(s.NotifyAutoconnect(cfg.AutoConnect))
+	e.AddWithoutMessage(s.setCustomDNS(events.DataDNS{Ips: cfg.AutoConnectData.DNS}))
+	e.AddWithoutMessage(s.NotifyAllowlist(events.DataAllowlist{
+		TCPPorts: cfg.AutoConnectData.Allowlist.Ports.TCP.ToSlice(),
+		UDPPorts: cfg.AutoConnectData.Allowlist.Ports.UDP.ToSlice(),
+		Subnets:  cfg.AutoConnectData.Allowlist.Subnets,
+	}))
+	e.AddWithoutMessage(s.NotifyLANDiscovery(cfg.LanDiscovery))
+	// set directly because NotifyMeshnet may also send a heartbeat event
+	e.Add(fmt.Sprintf("setting meshnet preference (enabled=%v)", cfg.Mesh),
+		s.response(moose.NordvpnappSetContextApplicationNordvpnappConfigUserPreferencesMeshnetEnabledValue(cfg.Mesh)))
+	// consent is saved after Init returns, so it is only undefined here on the first consent
+	if cfg.AnalyticsConsent == config.ConsentUndefined {
+		e.AddWithoutMessage(s.setPQOnByDefaultMeta(cfg))
+	}
 	return e.Err()
 }
 
@@ -467,7 +507,24 @@ func (s *Subscriber) NotifyAutoconnect(data bool) error {
 }
 
 func (s *Subscriber) NotifyDefaults(any) error {
-	return s.clearSubscriptions()
+	clearErr := s.clearSubscriptions()
+
+	cfg, err := s.getConfig()
+	if err != nil {
+		return errors.Join(clearErr, fmt.Errorf("loading config for post-quantum VPN meta: %w", err))
+	}
+	return errors.Join(clearErr, s.setPQOnByDefaultMeta(cfg))
+}
+
+// setPQOnByDefaultMeta sets the pq_on_by_default meta when post-quantum is on in cfg
+func (s *Subscriber) setPQOnByDefaultMeta(cfg config.Config) error {
+	if !cfg.AutoConnectData.PostquantumVpn {
+		return nil
+	}
+	if err := s.response(s.mooseFuncs.setPostQuantumMeta(pqOnByDefaultMeta)); err != nil {
+		return fmt.Errorf("setting post-quantum VPN meta (%q): %w", pqOnByDefaultMeta, err)
+	}
+	return nil
 }
 
 func (s *Subscriber) NotifyDNS(data events.DataDNS) error {
@@ -499,7 +556,7 @@ func (s *Subscriber) setCustomDNS(data events.DataDNS) error {
 }
 
 func (s *Subscriber) NotifyFirewall(data bool) error {
-	if err := s.response(moose.NordvpnappSetContextApplicationNordvpnappConfigUserPreferencesFirewallEnabledValue(data)); err != nil {
+	if err := s.response(s.mooseFuncs.setFirewallUserPreference(data)); err != nil {
 		return fmt.Errorf("setting firewall preference (enabled=%v): %w", data, err)
 	}
 	return nil
@@ -515,13 +572,6 @@ func (s *Subscriber) NotifyRouting(data bool) error {
 func (s *Subscriber) NotifyLANDiscovery(data bool) error {
 	if err := s.response(moose.NordvpnappSetContextApplicationNordvpnappConfigUserPreferencesLocalNetworkDiscoveryAllowedValue(data)); err != nil {
 		return fmt.Errorf("setting LAN discovery preference (allowed=%v): %w", data, err)
-	}
-	return nil
-}
-
-func (s *Subscriber) NotifyPostquantumVpn(data bool) error {
-	if err := s.response(moose.NordvpnappSetContextApplicationNordvpnappConfigUserPreferencesPostQuantumEnabledValue(data)); err != nil {
-		return fmt.Errorf("setting post-quantum VPN preference (enabled=%v): %w", data, err)
 	}
 	return nil
 }
@@ -706,7 +756,8 @@ func (s *Subscriber) NotifyHeartBeat(period time.Duration) error {
 	if err := s.response(mooseRet); err != nil {
 		return fmt.Errorf("sending heartbeat event (period=%s): %w", period, err)
 	}
-	if !s.initialHeartbeatSent {
+	// moose drops anything sent before Init, so don't count this as the initial heartbeat
+	if !s.initialHeartbeatSent && s.isInitialized.Load() {
 		s.mux.Lock()
 		defer s.mux.Unlock()
 		s.initialHeartbeatSent = true
@@ -799,7 +850,7 @@ func (s *Subscriber) NotifyAllowlist(data events.DataAllowlist) error {
 func (s *Subscriber) NotifyConnect(data events.DataConnect) error {
 	sensitive := hasSensitiveServerGroup(data.ServerGroups)
 
-	var connected config.VPNProtocol
+	var connected events.VPNProtocolPair
 	s.mux.Lock()
 	// Track sensitivity on every server-connect event (not just success) so
 	// that a failed connect attempt to a sensitive group still prevents from leaking
@@ -812,8 +863,8 @@ func (s *Subscriber) NotifyConnect(data events.DataConnect) error {
 		s.connectionToMeshnetPeer = data.IsMeshnetPeer
 		if !data.IsMeshnetPeer {
 			// the event carries what the tunnel really uses, not the current settings
-			s.connectedVPNProtocol = data.VPNProtocol
-			connected = s.connectedVPNProtocol
+			s.connectedVPNProtocolPair = events.VPNProtocolPair{Protocol: data.VPNProtocol, IsPostQuantum: data.IsPostQuantum}
+			connected = s.connectedVPNProtocolPair
 		}
 	}
 	s.mux.Unlock()
@@ -900,7 +951,7 @@ func (s *Subscriber) NotifyConnect(data events.DataConnect) error {
 			TargetServerCountry: data.TargetServerCountryCode,
 			TargetServerDomain:  targetServerDomain,
 			TargetServerGroup:   serverGroupToInternalType(data.TargetServerGroupID),
-			TargetTechnology:    connectionTechnologyToInternalType(data.VPNProtocol),
+			TargetTechnology:    connectionTechnologyToInternalType(data.VPNProtocol, data.IsPostQuantum),
 		},
 		moose.ConnectionParams{
 			ConnectionFunnel:     connectionFunnel,
@@ -953,8 +1004,8 @@ func (s *Subscriber) NotifyDisconnect(data events.DataDisconnect) error {
 		connectionDuration = -1
 	}
 	s.connectionStartTime = time.Time{}
-	s.connectedVPNProtocol = config.VPNProtocol_VPN_PROTOCOL_UNSPECIFIED
-	configured := s.configuredVPNProtocol
+	s.connectedVPNProtocolPair.Protocol = config.VPNProtocol_VPN_PROTOCOL_UNSPECIFIED
+	configured := s.configuredVPNProtocolPair
 	wasSensitive := s.connectionToSensitiveServerGroup
 	s.connectionToSensitiveServerGroup = false
 	s.mux.Unlock()

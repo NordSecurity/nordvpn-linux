@@ -193,19 +193,19 @@ var (
 	TrustedPassTokenFormatValidatorFunc = regexp.MustCompile(`^[A-Za-z0-9_-]+$`).MatchString
 )
 
-func GetNorduserSocketSnap(uid int) string {
+func GetNorduserSocketSnap(uid uint32) string {
 	return fmt.Sprintf("%s%d-%s.sock", TmpDir, uid, Norduserd)
 }
 
 // GetNorduserdSocket to communicate with norduser daemon
-func GetNorduserdSocket(uid int) string {
+func GetNorduserdSocket(uid uint32) string {
 	if uid == 0 {
 		return fmt.Sprintf("/run/%s/%s.sock", Norduserd, Norduserd)
 	}
 	return fmt.Sprintf("/run/user/%d/%s/%s.sock", uid, Norduserd, Norduserd)
 }
 
-func GetNorduserSocketFork(uid int) string {
+func GetNorduserSocketFork(uid uint32) string {
 	return fmt.Sprintf("/tmp/%d-%s.sock", uid, Norduserd)
 }
 
@@ -266,5 +266,9 @@ func GetNordvpnGid() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	return strconv.Atoi(group.Gid)
+	gid, err := strconv.ParseInt(group.Gid, 10, 32)
+	if err != nil {
+		return 0, err
+	}
+	return int(gid), nil
 }

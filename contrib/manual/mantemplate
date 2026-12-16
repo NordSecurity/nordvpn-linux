@@ -297,10 +297,24 @@ $ \fBnordvpn set ech off\fR
 .RE
 
 .SH "POST-QUANTUM VPN SUPPORT"
-NordVPN now supports post-quantum cryptography, offering enhanced protection designed to resist attacks from quantum computers. Follow the instructions below to enable and configure this feature.
+NordVPN supports post-quantum encryption, which protects your VPN connection against future quantum computer attacks.
+.P
+Post-quantum encryption is on by default for new installations and after restoring default settings with \fBnordvpn set defaults\fR. It works only with the NordLynx protocol, including Dedicated IP.
+.P
+It doesn't work with:
+.IP \[bu] 2
+OpenVPN (UDP and TCP)
+.IP \[bu] 2
+NordWhisper
+.IP \[bu] 2
+Meshnet
+.IP \[bu] 2
+Dedicated Server
+.P
+To use one of them, turn off post-quantum encryption first.
 
-.SS "Enabling Post-Quantum Support"
-To enable or disable the Post-Quantum VPN feature, run the following commands:
+.SS "Turning post-quantum encryption on or off"
+To turn post-quantum encryption on or off, run:
 .P
 .RS 4
 .nf
@@ -314,45 +328,6 @@ or
 .nf
 $ \fBnordvpn set post-quantum on/off\fR
 .fi
-.RE
-.P
-When enabled, your VPN connection uses state-of-the-art cryptography to secure your data against quantum computing threats.
-.nf
-\fBNote:\fR Post-Quantum VPN is not compatible with the following features:
-.fi
-.
-.IP \[bu] 2
-\fBOpenVPN Protocol:\fR You must switch to NordLynx to use post-quantum encryption.
-.IP \[bu] 2
-\fBMeshnet:\fR Post-Quantum VPN cannot run simultaneously with Meshnet.
-
-.SS "Compatibility Warnings"
-
-.IP \[bu] 2
-Switching to Post-Quantum while using OpenVPN:
-.RS
-If OpenVPN is active and you try to enable post-quantum encryption, you will see the following message:
-.RE
-.RS 4
-.B The post-quantum VPN is not compatible with OpenVPN. Switch to NordLynx to use post-quantum VPN capabilities.
-.RE
-
-.IP \[bu] 2
-Switching to OpenVPN while Post-Quantum is enabled:
-.RS
-Attempting to switch to OpenVPN while post-quantum encryption is enabled is not allowed. You must first disable post-quantum encryption. If you try to switch protocols, the following message will appear:
-.RE
-.RS 4
-.B This setting is not compatible with the post-quantum VPN. To use OpenVPN, disable the post-quantum VPN first.
-.RE
-
-.IP \[bu] 2
-Post-Quantum and Meshnet conflict:
-.RS
-Similarly, Meshnet cannot be used simultaneously with post-quantum encryption. You need to disable one of the features before using the other. If both are enabled, the following message will appear:
-.RE
-.RS 4
-.B The post-quantum VPN and Meshnet can't run at the same time. Please disable one feature to use the other.
 .RE
 
 .SH "ENCRYPTED CLIENT HELLO (ECH)"

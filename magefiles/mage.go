@@ -22,16 +22,16 @@ import (
 
 const (
 	registryPrefix         = "ghcr.io/nordsecurity/nordvpn-linux/"
-	imageBuilder           = registryPrefix + "builder:1.5.0"
+	imageBuilder           = registryPrefix + "builder:1.5.3"
 	imageGUIFlutter        = registryPrefix + "flutter:3.47.9-1.0.1"
-	imageDepender          = registryPrefix + "depender:1.4.6"
-	imageSnapPackager      = registryPrefix + "snaper:1.2.2"
-	imageProtobufGenerator = registryPrefix + "generator:1.5.4"
+	imageDepender          = registryPrefix + "depender:1.4.7"
+	imageSnapPackager      = registryPrefix + "snaper:1.2.3"
+	imageProtobufGenerator = registryPrefix + "generator:1.6.1"
 	imageScanner           = registryPrefix + "scanner:1.1.0"
 	imageTester            = registryPrefix + "tester:1.7.1"
 	imageQAPeer            = registryPrefix + "qa-peer:1.0.6"
 	imageRuster            = registryPrefix + "ruster:1.4.2"
-	imageCodeQL            = registryPrefix + "codeql:1.0.1"
+	imageCodeQL            = registryPrefix + "codeql:1.0.2"
 
 	dockerWorkDir  = "/opt"
 	devPackageType = "source"
@@ -783,13 +783,16 @@ func (Test) Hardening(ctx context.Context) error {
 		return err
 	}
 	env["WORKDIR"] = dockerWorkDir
+	if env["MOUNT_ROOT_GIT"] == "1" {
+		env["WORKDIR"] = dockerWorkDir + "/app"
+	}
 
 	return RunDocker(
 		ctx,
 		env,
 		imageScanner,
 		[]string{"ci/hardening.sh"},
-		dockerWorkDir,
+		env["WORKDIR"],
 	)
 }
 
@@ -847,13 +850,16 @@ func (Test) Codeql(ctx context.Context, language string) error {
 		return err
 	}
 	env["WORKDIR"] = dockerWorkDir
+	if env["MOUNT_ROOT_GIT"] == "1" {
+		env["WORKDIR"] = dockerWorkDir + "/app"
+	}
 
 	return RunDocker(
 		ctx,
 		env,
 		imageCodeQL,
 		[]string{"python3", "ci/test_codeql.py", "--language", language},
-		dockerWorkDir,
+		env["WORKDIR"],
 	)
 }
 

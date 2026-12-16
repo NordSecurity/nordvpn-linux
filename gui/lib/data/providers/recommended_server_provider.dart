@@ -42,9 +42,7 @@ class RecommendedServer extends _$RecommendedServer
     state = const AsyncValue.loading();
 
     state = await AsyncValue.guard(() async {
-      return ref
-          .read(vpnRepositoryProvider)
-          .fetchRecommendedServerLocation();
+      return ref.read(vpnRepositoryProvider).fetchRecommendedServerLocation();
     });
   }
 

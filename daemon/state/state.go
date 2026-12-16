@@ -9,6 +9,7 @@ import (
 	"github.com/NordSecurity/nordvpn-linux/daemon/pb"
 	"github.com/NordSecurity/nordvpn-linux/events"
 	"github.com/NordSecurity/nordvpn-linux/log"
+	"google.golang.org/protobuf/proto"
 )
 
 const notifyTimeout = 100 * time.Millisecond
@@ -27,7 +28,9 @@ func newSubscriber(stateChan chan<- any, stopChan <-chan struct{}) subscriber {
 
 type StatePublisher struct {
 	subscribers []subscriber
-	mu          sync.Mutex
+	// versionHealth is the latest version check result, nil before the first check
+	versionHealth *pb.VersionHealthStatus
+	mu            sync.Mutex
 }
 
 func NewState() *StatePublisher {
@@ -133,14 +136,18 @@ func (s *StatePublisher) NotifySubscriptionChanged(e *pb.AccountModification) er
 	return nil
 }
 
-func (s *StatePublisher) NotifyVersionHealth(healthStatus *pb.VersionHealthStatus) error {
+// SetVersionHealth keeps the status for subscribers that join later and notifies the current ones when it changes
+func (s *StatePublisher) SetVersionHealth(healthStatus *pb.VersionHealthStatus) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	if proto.Equal(s.versionHealth, healthStatus) {
+		return
+	}
+	s.versionHealth = healthStatus
+
 	log.Infof("notifying about version health change: status_code=%d", healthStatus.StatusCode)
 	s.notify(healthStatus)
-
-	return nil
 }
 
 func (s *StatePublisher) NotifyPauseEvent(pauseEvent *pb.PauseEvent) error {
@@ -167,7 +174,11 @@ func (s *StatePublisher) AddSubscriber() (<-chan any, chan<- struct{}) {
 		}
 	}
 
-	stateChan := make(chan any)
+	// Room for one value, so the known status or the next change is not lost
+	stateChan := make(chan any, 1)
+	if s.versionHealth != nil {
+		stateChan <- s.versionHealth
+	}
 	stopChan := make(chan struct{})
 
 	newSubs = append(newSubs, newSubscriber(stateChan, stopChan))

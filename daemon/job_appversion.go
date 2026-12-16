@@ -1,8 +1,6 @@
 package daemon
 
 import (
-	"sync"
-
 	"github.com/NordSecurity/nordvpn-linux/daemon/pb"
 	"github.com/NordSecurity/nordvpn-linux/daemon/state"
 	"github.com/NordSecurity/nordvpn-linux/internal"
@@ -45,16 +43,8 @@ func JobVersionCheck(dm *DataManager, api *RepoAPI, statePublisher *state.StateP
 	}
 }
 
-var (
-	lastHealthStatusCode int32 = int32(internal.CodeSuccess)
-	versionHealthMutex   sync.Mutex
-)
-
 // publishVersionHealthStatus publishes version health status for version updates
 func publishVersionHealthStatus(dm *DataManager, statePublisher *state.StatePublisher) {
-	versionHealthMutex.Lock()
-	defer versionHealthMutex.Unlock()
-
 	versionData := dm.GetVersionData()
 
 	var healthStatusCode = int32(internal.CodeSuccess)
@@ -62,16 +52,5 @@ func publishVersionHealthStatus(dm *DataManager, statePublisher *state.StatePubl
 		healthStatusCode = int32(internal.CodeOutdated)
 	}
 
-	// Only publish if health status changed
-	if lastHealthStatusCode != healthStatusCode {
-		healthStatus := &pb.VersionHealthStatus{
-			StatusCode: healthStatusCode,
-		}
-
-		if err := statePublisher.NotifyVersionHealth(healthStatus); err != nil {
-			log.Errorf("Failed to publish version health status: %v", err)
-		}
-
-		lastHealthStatusCode = healthStatusCode
-	}
+	statePublisher.SetVersionHealth(&pb.VersionHealthStatus{StatusCode: healthStatusCode})
 }

@@ -6,19 +6,19 @@ FROM ubuntu:22.04
 LABEL org.opencontainers.image.source=https://github.com/NordSecurity/nordvpn-linux
 
 # Based on: https://github.com/docker-library/golang/blob/master/1.25/bookworm/Dockerfile
-ENV GOLANG_VERSION 1.26.10
-ENV GOLANG_SHA256 ccfe7ae822d2c2f41f4fe7c956199967a4dac22d0ee0d2b2bfdb440aab3b20c5
+ENV GOLANG_VERSION=1.26.12
+ENV GOLANG_SHA256=625e6b3f7170876645a980a9c5813c1bba8b3182ba2d06f002b8dcbb599b9f1f
 
 RUN apt-get update && \
     apt-get -y --no-install-recommends upgrade && \
     apt-get -y --no-install-recommends install \
-        iptables \
-        iproute2 \
-        wget \
-        curl \
-        ca-certificates \
-        git \
-        unzip && \
+    iptables \
+    iproute2 \
+    wget \
+    curl \
+    ca-certificates \
+    git \
+    unzip && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/*
 
@@ -31,6 +31,6 @@ RUN wget --progress=dot:giga "https://go.dev/dl/go${GOLANG_VERSION}.linux-amd64.
 # https://github.com/docker-library/golang/issues/472
 ENV GOTOOLCHAIN=local
 ENV GOBIN=/usr/bin
-ENV GOPATH /go
-ENV PATH $GOPATH/bin:/usr/local/go/bin:$PATH
+ENV GOPATH=/go
+ENV PATH=$GOPATH/bin:/usr/local/go/bin:$PATH
 RUN mkdir -p "$GOPATH/src" "$GOPATH/bin" "$GOPATH/pkg/mod" && chmod -R 1777 "$GOPATH" && rm /etc/environment

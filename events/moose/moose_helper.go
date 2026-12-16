@@ -159,10 +159,13 @@ func connectionProtocolToInternalType(p config.VPNProtocol) moose.NordvpnappVpnC
 }
 
 // connectionTechnologyToInternalType converts the vpn protocol to the moose technology
-func connectionTechnologyToInternalType(p config.VPNProtocol) moose.NordvpnappVpnConnectionTechnology {
+func connectionTechnologyToInternalType(p config.VPNProtocol, pqEnabled bool) moose.NordvpnappVpnConnectionTechnology {
 	//exhaustive:ignore
 	switch p {
 	case config.VPNProtocol_VPN_PROTOCOL_NORDLYNX:
+		if pqEnabled {
+			return moose.NordvpnappVpnConnectionTechnologyNordlynxPq
+		}
 		return moose.NordvpnappVpnConnectionTechnologyNordlynx
 	case config.VPNProtocol_VPN_PROTOCOL_OPENVPN_UDP, config.VPNProtocol_VPN_PROTOCOL_OPENVPN_TCP:
 		return moose.NordvpnappVpnConnectionTechnologyOpenvpn

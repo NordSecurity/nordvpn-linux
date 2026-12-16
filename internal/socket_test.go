@@ -165,6 +165,13 @@ func TestUcredFromContext(t *testing.T) {
 			}),
 			want: unix.Ucred{Pid: 123, Uid: 456, Gid: 789},
 		},
+		{
+			name: "peer with uid and gid above max int32",
+			ctx: peer.NewContext(context.Background(), &peer.Peer{
+				AuthInfo: UcredAuth{Pid: 123, Uid: 3000000000, Gid: 4294967294},
+			}),
+			want: unix.Ucred{Pid: 123, Uid: 3000000000, Gid: 4294967294},
+		},
 	}
 
 	for _, tt := range tests {

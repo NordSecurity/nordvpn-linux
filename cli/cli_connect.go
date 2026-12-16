@@ -181,7 +181,7 @@ func (c *cmd) Connect(ctx *cli.Context) error {
 		case internal.CodeDedicatedServersSessionMaxLimitReached:
 			rpcErr = errors.New(DedicatedServersConnectionLimitReached)
 		case internal.CodeDedicatedServersPq:
-			rpcErr = errors.New(internal.ServerUnavailableErrorMessage)
+			rpcErr = errors.New(DedicatedServerPQMessage)
 		case internal.CodeDedicatedServersServerNotSetUp:
 			rpcErr = errors.New(c.injectLinkIntoMessage(client.DedicatedServersSetupURL, client.DedicatedServersSetupURLLogin, DedicatedServersNoServersAvailable))
 		case internal.CodeConnectionLimitReached:

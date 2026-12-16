@@ -99,13 +99,6 @@ func GetTransferStatus(tr *pb.Transfer) string {
 	return "-"
 }
 
-// SetTransferAllFileStatus reset all files to status
-func SetTransferAllFileStatus(tr *pb.Transfer, status pb.Status) {
-	for _, file := range tr.Files {
-		file.Status = status
-	}
-}
-
 // ForAllFiles executes op for all files in files.
 // If op returns error then it will stop the iteration and ForAllFiles returns the error
 func ForAllFiles(files []*pb.File, op func(*pb.File) error) error {

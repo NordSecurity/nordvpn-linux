@@ -3,7 +3,6 @@ package tray
 import (
 	"context"
 	"fmt"
-	"io"
 	"net/url"
 	"testing"
 
@@ -12,6 +11,7 @@ import (
 	"github.com/NordSecurity/nordvpn-linux/daemon/pb"
 	"github.com/NordSecurity/nordvpn-linux/internal"
 	"github.com/NordSecurity/nordvpn-linux/test/category"
+	"github.com/NordSecurity/nordvpn-linux/test/mock"
 	"github.com/NordSecurity/nordvpn-linux/test/mock/alert"
 
 	"github.com/stretchr/testify/assert"
@@ -19,24 +19,9 @@ import (
 	"google.golang.org/grpc"
 )
 
-type fakeConnectStream struct {
-	grpc.ServerStreamingClient[pb.Payload]
-	payloads []*pb.Payload
-	idx      int
-}
-
-func (f *fakeConnectStream) Recv() (*pb.Payload, error) {
-	if f.idx >= len(f.payloads) {
-		return nil, io.EOF
-	}
-	p := f.payloads[f.idx]
-	f.idx++
-	return p, nil
-}
-
 type trayDaemonClient struct {
 	pb.DaemonClient
-	connectStream     *fakeConnectStream
+	connectStream     *mock.PayloadStream
 	tokenInfoResponse *pb.TokenInfoResponse
 	uiEvents          []*pb.UIEvent
 }
@@ -85,7 +70,7 @@ func newTrayFixture(t *testing.T, payloads ...*pb.Payload) *trayFixture {
 		UpdateCh: make(chan struct{}, 1),
 	}
 	client := &trayDaemonClient{
-		connectStream: &fakeConnectStream{payloads: payloads},
+		connectStream: &mock.PayloadStream{Payloads: payloads},
 	}
 
 	ti := &Instance{
@@ -158,9 +143,9 @@ func TestConnect_DedicatedServersErrorPaths(t *testing.T) {
 			),
 		},
 		{
-			name:     "with post-quantun cryptography enabled, connection can't be established",
+			name:     "with post-quantum cryptography enabled, connection can't be established",
 			code:     internal.CodeDedicatedServersPq,
-			wantBody: internal.ServerUnavailableErrorMessage,
+			wantBody: "Post-quantum encryption is not compatible with Dedicated Server.",
 		},
 	}
 

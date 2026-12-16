@@ -231,7 +231,7 @@ func startSnap() {
 		log.Error("Failed to add autostart:", err)
 	}
 
-	uid, err := strconv.Atoi(usr.Uid)
+	uid, err := strconv.ParseUint(usr.Uid, 10, 32)
 	if err != nil {
 		log.Errorf("Invalid unix user id, failed to convert from string: %s", usr.Uid)
 		os.Exit(int(childprocess.CodeFailedToEnable))
@@ -250,7 +250,8 @@ func startSnap() {
 		os.Exit(int(childprocess.CodeAlreadyRunning))
 	}
 
-	socketPath := internal.GetNorduserSocketSnap(uid)
+	// #nosec G115
+	socketPath := internal.GetNorduserSocketSnap(uint32(uid))
 
 	if err := os.RemoveAll(socketPath); err != nil && !errors.Is(err, os.ErrNotExist) {
 		log.Error("Failed to remove old socket file:", err)
@@ -298,7 +299,7 @@ func startSnap() {
 }
 
 func start() {
-	connURL := internal.GetNorduserSocketFork(os.Geteuid())
+	connURL := internal.GetNorduserSocketFork(uint32(os.Geteuid())) // #nosec G115 -- the kernel's uid is 32-bit, so this can't truncate
 	if err := os.RemoveAll(connURL); err != nil && !errors.Is(err, os.ErrNotExist) {
 		log.Error("Failed to remove old socket file:", err)
 	}
@@ -316,7 +317,7 @@ func start() {
 		os.Exit(int(childprocess.CodeFailedToEnable))
 	}
 
-	uid, err := strconv.Atoi(usr.Uid)
+	uid, err := strconv.ParseUint(usr.Uid, 10, 32)
 	if err != nil {
 		log.Error("Failed to parse user id:", err)
 		os.Exit(int(childprocess.CodeFailedToEnable))

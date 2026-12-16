@@ -328,3 +328,8 @@ func (d *DisconnectSender) PublishDisconnect(startTime time.Time, err error) {
 
 	d.publishFunc(d.eventTemplate)
 }
+
+type VPNProtocolPair struct {
+	Protocol      config.VPNProtocol
+	IsPostQuantum bool
+}

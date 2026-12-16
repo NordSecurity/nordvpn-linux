@@ -21,7 +21,7 @@ func NewEventsEmpty() *Events {
 		&subs.Subject[bool]{},
 		&subs.Subject[events.DataDNS]{},
 		&subs.Subject[bool]{},
-		&subs.Subject[config.VPNProtocol]{},
+		&subs.Subject[events.VPNProtocolPair]{},
 		&subs.Subject[events.DataAllowlist]{},
 		&subs.Subject[bool]{},
 		&subs.Subject[bool]{},
@@ -34,7 +34,6 @@ func NewEventsEmpty() *Events {
 		&subs.Subject[events.UiItemsAction]{},
 		&subs.Subject[events.UiItemsAction]{},
 		&subs.Subject[core.Insights]{},
-		&subs.Subject[bool]{},
 		&subs.Subject[bool]{},
 		&subs.Subject[events.DataAuthorization]{},
 		&subs.Subject[events.DataAuthorization]{},
@@ -50,7 +49,7 @@ func NewEvents(
 	autoconnect events.PublishSubcriber[bool],
 	dns events.PublishSubcriber[events.DataDNS],
 	protection events.PublishSubcriber[bool],
-	vpnProtocol events.PublishSubcriber[config.VPNProtocol],
+	vpnProtocol events.PublishSubcriber[events.VPNProtocolPair],
 	allowlist events.PublishSubcriber[events.DataAllowlist],
 	firewall events.PublishSubcriber[bool],
 	routing events.PublishSubcriber[bool],
@@ -64,7 +63,6 @@ func NewEvents(
 	uiItemsShow events.PublishSubcriber[events.UiItemsAction],
 	deviceLocation events.PublishSubcriber[core.Insights],
 	lanDiscovery events.PublishSubcriber[bool],
-	postquantumVpn events.PublishSubcriber[bool],
 	login events.PublishSubcriber[events.DataAuthorization],
 	logout events.PublishSubcriber[events.DataAuthorization],
 	mfa events.PublishSubcriber[bool],
@@ -86,7 +84,6 @@ func NewEvents(
 			Meshnet:            meshnet,
 			Defaults:           defaults,
 			LANDiscovery:       lanDiscovery,
-			PostquantumVPN:     postquantumVpn,
 		},
 		Service: &ServiceEvents{
 			Connect:               connect,
@@ -128,7 +125,7 @@ type SettingsPublisher interface {
 	NotifyAutoconnect(bool) error
 	NotifyDNS(events.DataDNS) error
 	NotifyRealTimeProtection(bool) error
-	NotifyVPNProtocol(config.VPNProtocol) error
+	NotifyVPNProtocol(events.VPNProtocolPair) error
 	NotifyAllowlist(events.DataAllowlist) error
 	NotifyFirewall(bool) error
 	NotifyRouting(bool) error
@@ -136,7 +133,6 @@ type SettingsPublisher interface {
 	NotifyMeshnet(bool) error
 	NotifyDefaults(any) error
 	NotifyLANDiscovery(bool) error
-	NotifyPostquantumVpn(bool) error
 }
 
 type SettingsEvents struct {
@@ -144,7 +140,7 @@ type SettingsEvents struct {
 	Autoconnect        events.PublishSubcriber[bool]
 	DNS                events.PublishSubcriber[events.DataDNS]
 	RealTimeProtection events.PublishSubcriber[bool]
-	VPNProtocol        events.PublishSubcriber[config.VPNProtocol]
+	VPNProtocol        events.PublishSubcriber[events.VPNProtocolPair]
 	Allowlist          events.PublishSubcriber[events.DataAllowlist]
 	Obfuscate          events.PublishSubcriber[bool]
 	Firewall           events.PublishSubcriber[bool]
@@ -153,7 +149,6 @@ type SettingsEvents struct {
 	Meshnet            events.PublishSubcriber[bool]
 	Defaults           events.PublishSubcriber[any]
 	LANDiscovery       events.PublishSubcriber[bool]
-	PostquantumVPN     events.PublishSubcriber[bool]
 }
 
 func (s *SettingsEvents) Subscribe(to SettingsPublisher) {
@@ -169,7 +164,6 @@ func (s *SettingsEvents) Subscribe(to SettingsPublisher) {
 	s.Meshnet.Subscribe(to.NotifyMeshnet)
 	s.Defaults.Subscribe(to.NotifyDefaults)
 	s.LANDiscovery.Subscribe(to.NotifyLANDiscovery)
-	s.PostquantumVPN.Subscribe(to.NotifyPostquantumVpn)
 }
 
 type ServicePublisher interface {
@@ -210,7 +204,7 @@ func (s *SettingsEvents) Publish(cfg config.Config) {
 	s.Autoconnect.Publish(cfg.AutoConnect)
 	s.DNS.Publish(events.DataDNS{Ips: cfg.AutoConnectData.DNS})
 	s.RealTimeProtection.Publish(cfg.AutoConnectData.RealTimeProtection)
-	s.VPNProtocol.Publish(cfg.VPNProtocol)
+	s.VPNProtocol.Publish(events.VPNProtocolPair{Protocol: cfg.VPNProtocol, IsPostQuantum: cfg.AutoConnectData.PostquantumVpn})
 	s.Allowlist.Publish(events.DataAllowlist{
 		TCPPorts: cfg.AutoConnectData.Allowlist.Ports.TCP.ToSlice(),
 		UDPPorts: cfg.AutoConnectData.Allowlist.Ports.UDP.ToSlice(),
@@ -219,7 +213,6 @@ func (s *SettingsEvents) Publish(cfg config.Config) {
 	s.Meshnet.Publish(cfg.Mesh)
 	s.Notify.Publish(len(cfg.UsersData.NotifyOff) <= 0)
 	s.LANDiscovery.Publish(cfg.LanDiscovery)
-	s.PostquantumVPN.Publish(cfg.AutoConnectData.PostquantumVpn)
 }
 
 // debugger events

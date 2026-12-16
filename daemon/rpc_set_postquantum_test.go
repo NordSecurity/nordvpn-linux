@@ -4,10 +4,15 @@ import (
 	"context"
 	"strconv"
 	"testing"
+	"time"
 
 	"github.com/NordSecurity/nordvpn-linux/config"
+	"github.com/NordSecurity/nordvpn-linux/core"
 	"github.com/NordSecurity/nordvpn-linux/daemon/events"
 	"github.com/NordSecurity/nordvpn-linux/daemon/pb"
+	"github.com/NordSecurity/nordvpn-linux/daemon/serverpicker"
+	"github.com/NordSecurity/nordvpn-linux/daemon/state"
+	mevents "github.com/NordSecurity/nordvpn-linux/events"
 	"github.com/NordSecurity/nordvpn-linux/internal"
 	"github.com/NordSecurity/nordvpn-linux/test/mock/networker"
 	"github.com/stretchr/testify/assert"
@@ -36,8 +41,8 @@ func (*mockPostquantumVpnConfigManager) Reset(bool, bool) error {
 func TestSetPostquantumVpn(t *testing.T) {
 	mockConfigManager := mockPostquantumVpnConfigManager{c: config.Config{}}
 
-	mockPublisherSubscriber := events.MockPublisherSubscriber[bool]{}
-	mockEvents := events.Events{Settings: &events.SettingsEvents{PostquantumVPN: &mockPublisherSubscriber}}
+	mockPublisherSubscriber := events.MockPublisherSubscriber[mevents.VPNProtocolPair]{}
+	mockEvents := events.Events{Settings: &events.SettingsEvents{VPNProtocol: &mockPublisherSubscriber}}
 	mockNetworker := networker.Mock{}
 
 	r := RPC{
@@ -87,6 +92,8 @@ func TestSetPostquantumVpn(t *testing.T) {
 		vpnProtocol            config.VPNProtocol
 		autoconnect            bool
 		autoconnectTargetGroup config.ServerGroup
+		connectedServerGroup   config.ServerGroup
+		paused                 bool
 		payload                *pb.Payload
 		eventPublished         bool
 	}{
@@ -171,6 +178,39 @@ func TestSetPostquantumVpn(t *testing.T) {
 			vpnProtocol:            config.VPNProtocol_VPN_PROTOCOL_NORDLYNX,
 			payload:                &conflictDedicatedServerPayload,
 		},
+		{
+			testName:             "pq on while connected to a dedicated server",
+			pq:                   true,
+			vpnActive:            true,
+			connectedServerGroup: config.ServerGroup_DEDICATED_SERVER,
+			vpnProtocol:          config.VPNProtocol_VPN_PROTOCOL_NORDLYNX,
+			payload:              &conflictDedicatedServerPayload,
+		},
+		{
+			testName:             "pq on while paused on a dedicated server",
+			pq:                   true,
+			paused:               true,
+			connectedServerGroup: config.ServerGroup_DEDICATED_SERVER,
+			vpnProtocol:          config.VPNProtocol_VPN_PROTOCOL_NORDLYNX,
+			payload:              &conflictDedicatedServerPayload,
+		},
+		{
+			testName:             "pq on after disconnecting from a dedicated server",
+			pq:                   true,
+			connectedServerGroup: config.ServerGroup_DEDICATED_SERVER,
+			vpnProtocol:          config.VPNProtocol_VPN_PROTOCOL_NORDLYNX,
+			payload:              &successPayload,
+			eventPublished:       true,
+		},
+		{
+			testName:             "pq on while connected to a standard server",
+			pq:                   true,
+			vpnActive:            true,
+			connectedServerGroup: config.ServerGroup_STANDARD_VPN_SERVERS,
+			vpnProtocol:          config.VPNProtocol_VPN_PROTOCOL_NORDLYNX,
+			payload:              &successWithVPNPayload,
+			eventPublished:       true,
+		},
 	}
 
 	for _, test := range tests {
@@ -183,6 +223,16 @@ func TestSetPostquantumVpn(t *testing.T) {
 
 			mockNetworker.ConnectRetries = 0
 			mockNetworker.VpnActive = test.vpnActive
+
+			r.lastServerSelection = serverpicker.ServerSelection{}
+			if test.connectedServerGroup != config.ServerGroup_UNDEFINED {
+				server := core.Server{Groups: core.Groups{{ID: test.connectedServerGroup}}}
+				r.lastServerSelection.Server = &server
+			}
+			r.connectionInfo = state.NewConnectionInfo()
+			if test.paused {
+				r.connectionInfo.Pause(time.Now(), time.Minute)
+			}
 
 			req := pb.SetGenericRequest{Enabled: test.pq}
 			resp, err := r.SetPostQuantum(context.Background(), &req)

@@ -9,6 +9,7 @@ import (
 
 	"github.com/NordSecurity/systray"
 
+	"github.com/NordSecurity/nordvpn-linux/cli"
 	"github.com/NordSecurity/nordvpn-linux/client"
 	"github.com/NordSecurity/nordvpn-linux/config"
 	"github.com/NordSecurity/nordvpn-linux/daemon/pb"
@@ -189,13 +190,22 @@ func buildDaemonErrorSection(ti *Instance) {
 	if ti == nil {
 		return
 	}
-	if ti.state.daemonError == "" {
+	message := ti.state.menuNotice()
+	if message == "" {
 		return
 	}
 
-	mError := systray.AddMenuItem(ti.state.daemonError, ti.state.daemonError)
+	mError := systray.AddMenuItem(message, message)
 	mError.Disable()
 	systray.AddSeparator()
+}
+
+// menuNotice is the menu line for a daemon problem if there is one, otherwise for the update notice.
+func (s *trayState) menuNotice() string {
+	if s.daemonError == "" && s.newVersionAvailable {
+		return cli.ErrUpdateAvailable.Error()
+	}
+	return s.daemonError
 }
 
 func buildConnectionSection(ti *Instance) {

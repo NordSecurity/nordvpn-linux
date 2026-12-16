@@ -31,6 +31,7 @@ final class DaemonStatusCode {
   static const allowlistSubnetTooWideWarn = 3060;
   static const allowlistSubnetWiderConfirm = 3061;
   static const dedicatedServersNoNordlynx = 3068;
+  static const dedicatedServersPq = 3071;
   static const connectionLimitReached = 3076;
   static const setDefaultsNotApplied = 3078;
   static const protocolIsIncompatibleWithAutoconnect = 3081;

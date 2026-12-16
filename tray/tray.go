@@ -145,6 +145,7 @@ type trayState struct {
 	notificationsStatus  Status
 	trayStatus           Status
 	daemonError          string
+	newVersionAvailable  bool
 	accountName          string
 	vpnStatus            pb.ConnectionState
 	vpnName              string

@@ -5,15 +5,19 @@ import (
 	"net/netip"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/NordSecurity/nordvpn-linux/config"
 	"github.com/NordSecurity/nordvpn-linux/daemon/pb"
 	"github.com/NordSecurity/nordvpn-linux/daemon/serverpicker"
+	"github.com/NordSecurity/nordvpn-linux/daemon/state"
 	"github.com/NordSecurity/nordvpn-linux/daemon/state/types"
 	"github.com/NordSecurity/nordvpn-linux/events"
+	"github.com/NordSecurity/nordvpn-linux/internal"
 	"github.com/NordSecurity/nordvpn-linux/test/category"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc/peer"
 )
 
 const (
@@ -112,6 +116,35 @@ func (s *testStateServer) Context() context.Context {
 	return s.ctx
 }
 
+// recordingStateServer hands every state sent to the subscriber over to the test
+type recordingStateServer struct {
+	pb.Daemon_SubscribeToStateChangesServer
+	ctx  context.Context
+	sent chan *pb.AppState
+}
+
+func (s *recordingStateServer) Send(state *pb.AppState) error {
+	s.sent <- state
+	return nil
+}
+
+func (s *recordingStateServer) Context() context.Context {
+	return s.ctx
+}
+
+// nextSentState waits for the next state sent to the subscriber
+func nextSentState(t *testing.T, srv *recordingStateServer) *pb.AppState {
+	t.Helper()
+
+	select {
+	case sentState := <-srv.sent:
+		return sentState
+	case <-time.After(time.Second):
+		require.FailNow(t, "the subscriber was not sent the next state")
+		return nil
+	}
+}
+
 func TestConfigToProtobuf_ECH(t *testing.T) {
 	category.Set(t, category.Unit)
 
@@ -160,6 +193,36 @@ func TestSubscribeToStateChanges_NoPeerContext(t *testing.T) {
 	assert.NoError(t, err)
 	require.Len(t, srv.states, 1)
 	assert.Equal(t, pb.AppStateError_FAILED_TO_GET_UID, srv.states[0].GetError())
+}
+
+func TestSubscribeToStateChanges_SubscriberAfterVersionCheckGetsVersionHealth(t *testing.T) {
+	category.Set(t, category.Unit)
+
+	r := testRPC()
+	r.statePublisher = state.NewState()
+	r.statePublisher.SetVersionHealth(&pb.VersionHealthStatus{StatusCode: int32(internal.CodeOutdated)})
+
+	peerCtx := peer.NewContext(t.Context(), &peer.Peer{
+		AuthInfo: internal.UcredAuth{Pid: 1, Uid: testUID, Gid: testUID},
+	})
+	ctx, cancel := context.WithCancel(peerCtx)
+	defer cancel()
+	srv := &recordingStateServer{ctx: ctx, sent: make(chan *pb.AppState, 8)}
+
+	subscribeErr := make(chan error, 1)
+	go func() {
+		subscribeErr <- r.SubscribeToStateChanges(&pb.Empty{}, srv)
+	}()
+
+	firstState := nextSentState(t, srv)
+	secondState := nextSentState(t, srv)
+	cancel()
+	require.NoError(t, <-subscribeErr)
+
+	assert.NotNil(t, firstState.GetConnectionStatus(), "the connection status comes first")
+	require.NotNil(t, secondState.GetVersionHealth(), "the version health comes second")
+	assert.Equal(t, int32(internal.CodeOutdated), secondState.GetVersionHealth().StatusCode)
+	assert.Empty(t, srv.sent, "nothing else is sent to a new subscriber")
 }
 
 // TestRpcState_HandleDataConnectChangedEvents tests the functionality of statusStream function

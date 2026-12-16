@@ -57,13 +57,12 @@ class _SecurityAndPrivacySettingsState
   Widget _build(BuildContext context, ApplicationSettings settings) {
     final settingsTheme = context.settingsTheme;
     final items = <_SecurityAndPrivacySettingsItems>[
+      _SecurityAndPrivacySettingsItems.postQuantum,
       _SecurityAndPrivacySettingsItems.allowList,
       _SecurityAndPrivacySettingsItems.customDns,
       _SecurityAndPrivacySettingsItems.lanDiscovery,
       _SecurityAndPrivacySettingsItems.firewall,
       _SecurityAndPrivacySettingsItems.firewallMark,
-      if (settings.protocol == VpnProtocol.nordlynx)
-        _SecurityAndPrivacySettingsItems.postQuantum,
     ];
 
     return SettingsWrapperWidget(
@@ -79,6 +78,7 @@ class _SecurityAndPrivacySettingsState
           case _SecurityAndPrivacySettingsItems.postQuantum:
             return _accessibleSwitchTile(
               context,
+              enabled: (settings.protocol == VpnProtocol.nordlynx),
               title: t.ui.postQuantumVpn,
               subtitle: t.ui.postQuantumDescription,
               value: settings.postQuantum,
@@ -217,7 +217,9 @@ class _SecurityAndPrivacySettingsState
   }
 
   Future<void> _toggleLanDiscovery(bool value) async {
-    await ref.read(vpnSettingsControllerProvider.notifier).setLanDiscovery(value);
+    await ref
+        .read(vpnSettingsControllerProvider.notifier)
+        .setLanDiscovery(value);
   }
 
   Widget _buildCustomDns(BuildContext context, ApplicationSettings settings) {
