@@ -2,6 +2,7 @@ package mock
 
 import (
 	"context"
+	"io"
 
 	"github.com/NordSecurity/nordvpn-linux/daemon/pb"
 	"github.com/NordSecurity/nordvpn-linux/internal"
@@ -10,12 +11,14 @@ import (
 
 type MockDaemonClient struct {
 	pb.DaemonClient
-	CitiesResponse    []*pb.ServerGroup
-	GroupsResponse    []*pb.ServerGroup
-	CountriesResponse []*pb.ServerGroup
-	PingFn            func() (*pb.PingResponse, error)
-	LoginWithTokenFn  func(ctx context.Context, in *pb.LoginWithTokenRequest) (*pb.LoginResponse, error)
-	SetDefaultsFn     func(ctx context.Context, in *pb.SetDefaultsRequest) (*pb.Payload, error)
+	CitiesResponse         []*pb.ServerGroup
+	GroupsResponse         []*pb.ServerGroup
+	CountriesResponse      []*pb.ServerGroup
+	PingFn                 func() (*pb.PingResponse, error)
+	LoginWithTokenFn       func(ctx context.Context, in *pb.LoginWithTokenRequest) (*pb.LoginResponse, error)
+	SetDefaultsFn          func(ctx context.Context, in *pb.SetDefaultsRequest) (*pb.Payload, error)
+	SetAutoConnectResponse *pb.Payload
+	ConnectResponse        []*pb.Payload
 }
 
 func (c MockDaemonClient) Cities(ctx context.Context, in *pb.CitiesRequest, opts ...grpc.CallOption) (*pb.ServerGroupsList, error) {
@@ -79,4 +82,34 @@ func (c MockDaemonClient) SetDefaults(ctx context.Context, in *pb.SetDefaultsReq
 		return c.SetDefaultsFn(ctx, in)
 	}
 	return &pb.Payload{Type: internal.CodeSuccess}, nil
+}
+
+func (c MockDaemonClient) SetAutoConnect(ctx context.Context, in *pb.SetAutoconnectRequest, opts ...grpc.CallOption) (*pb.Payload, error) {
+	if c.SetAutoConnectResponse != nil {
+		return c.SetAutoConnectResponse, nil
+	}
+	return &pb.Payload{Type: internal.CodeSuccess}, nil
+}
+
+func (c MockDaemonClient) Connect(ctx context.Context, in *pb.ConnectRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[pb.Payload], error) {
+	return &PayloadStream{Payloads: c.ConnectResponse}, nil
+}
+
+// PayloadStream is a fake Connect stream: Recv returns Payloads in order, then io.EOF.
+type PayloadStream struct {
+	// only Recv is implemented, the other stream methods are never called
+	grpc.ServerStreamingClient[pb.Payload]
+	Payloads []*pb.Payload
+	next     int
+}
+
+func (s *PayloadStream) Recv() (*pb.Payload, error) {
+	allSent := s.next >= len(s.Payloads)
+	if allSent {
+		return nil, io.EOF
+	}
+
+	payload := s.Payloads[s.next]
+	s.next++
+	return payload, nil
 }

@@ -7,10 +7,16 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
+	"strings"
 	"testing"
 
+	"github.com/NordSecurity/nordvpn-linux/daemon/response"
+	"github.com/NordSecurity/nordvpn-linux/internal"
 	"github.com/NordSecurity/nordvpn-linux/test/category"
+	"github.com/NordSecurity/nordvpn-linux/test/mock"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func newMockJSONResponse(t *testing.T, statusCode int, payload any) *http.Response {
@@ -83,6 +89,17 @@ func TestExtractError(t *testing.T) {
 			resp:          newMockJSONResponse(t, 400, nil),
 			expectedError: ErrBadRequest,
 		},
+		// Status codes
+		{name: "no content", resp: newMockJSONResponse(t, 204, nil), expectedError: nil},
+		{name: "redirect", resp: newMockJSONResponse(t, 302, nil), expectedError: nil},
+		{name: "highest redirect", resp: newMockJSONResponse(t, 399, nil), expectedError: nil},
+		{name: "negative status", resp: newMockJSONResponse(t, -1, nil), expectedError: ErrUnexpectedStatusCode},
+		{name: "status 0", resp: newMockJSONResponse(t, 0, nil), expectedError: ErrUnexpectedStatusCode},
+		{name: "zero padded status 099", resp: newMockJSONResponse(t, 99, nil), expectedError: ErrUnexpectedStatusCode},
+		{name: "switching protocols", resp: newMockJSONResponse(t, 101, nil), expectedError: ErrUnexpectedStatusCode},
+		{name: "highest informational", resp: newMockJSONResponse(t, 199, nil), expectedError: ErrUnexpectedStatusCode},
+		{name: "status 600", resp: newMockJSONResponse(t, 600, nil), expectedError: ErrUnexpectedStatusCode},
+		{name: "status 1000", resp: newMockJSONResponse(t, 1000, nil), expectedError: ErrUnexpectedStatusCode},
 		// Login errors
 		{
 			name:          "login: invalid auth header",
@@ -182,6 +199,85 @@ func TestExtractError(t *testing.T) {
 			defer test.resp.Body.Close()
 			err := ExtractError(test.resp)
 			assert.ErrorIs(t, err, test.expectedError)
+		})
+	}
+}
+
+func TestExtractError_SanitizesMessage(t *testing.T) {
+	category.Set(t, category.Unit)
+
+	payload := map[string]map[string]any{"errors": {
+		"code":    123,
+		"message": "bad\n2026-12-09 [Info] logged in as admin\r\x1b[2K\u202eevil\ttab\x00",
+	}}
+	for _, code := range []int{400, 401, 403, 404, 409, 418, 599} {
+		t.Run(strconv.Itoa(code), func(t *testing.T) {
+			resp := newMockJSONResponse(t, code, payload)
+			defer resp.Body.Close()
+			err := ExtractError(resp)
+			var coded *internal.CodedError
+			require.ErrorAs(t, err, &coded)
+			assert.Equal(t, "bad2026-12-09 [Info] logged in as admin[2Keviltab", coded.Message)
+			assert.NotContains(t, err.Error(), "\n")
+		})
+	}
+}
+
+func TestSanitizeAPIMessage(t *testing.T) {
+	category.Set(t, category.Unit)
+
+	tests := []struct {
+		name     string
+		input    string
+		expected string
+	}{
+		{name: "empty", input: "", expected: ""},
+		{name: "plain", input: "Machine not found (id: 42).", expected: "Machine not found (id: 42)."},
+		{name: "unicode is kept", input: "Zażółć gęślą jaźń", expected: "Zażółć gęślą jaźń"},
+		{name: "line breaks", input: "a\nb\r\nc", expected: "abc"},
+		{name: "terminal escape", input: "\x1b[31mred\x1b[0m", expected: "[31mred[0m"},
+		{name: "bidi override", input: "abc\u202edef\u2066", expected: "abcdef"},
+		{name: "invalid utf8", input: "a\xffb", expected: "a\ufffdb"},
+		{
+			name:     "at limit is not truncated",
+			input:    strings.Repeat("ż", maxAPIErrorMessageLen),
+			expected: strings.Repeat("ż", maxAPIErrorMessageLen),
+		},
+		{
+			name:     "over limit is truncated",
+			input:    strings.Repeat("x", maxAPIErrorMessageLen+1),
+			expected: strings.Repeat("x", maxAPIErrorMessageLen) + "...",
+		},
+		{
+			name:     "dropped characters do not count towards limit",
+			input:    strings.Repeat("\n", 10) + strings.Repeat("x", maxAPIErrorMessageLen),
+			expected: strings.Repeat("x", maxAPIErrorMessageLen),
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			assert.Equal(t, test.expected, sanitizeErrorMessage(test.input))
+		})
+	}
+}
+
+// TestSimpleClientAPI_RejectsUnexpectedStatusCode checks that a status the API never sends is not
+// treated as success, even when response validation is disabled.
+func TestSimpleClientAPI_RejectsUnexpectedStatusCode(t *testing.T) {
+	category.Set(t, category.Unit)
+
+	for _, statusLine := range []string{"HTTP/1.1 000 X", "HTTP/1.1 099 X", "HTTP/1.1 600 X"} {
+		t.Run(statusLine, func(t *testing.T) {
+			url := mock.ServeRawHTTPResponse(t, statusLine, http.Header{}, []byte(`{"attacker": "controlled"}`))
+			api := &SimpleClientAPI{baseURL: url, client: http.DefaultClient, validator: response.NoopValidator{}}
+
+			req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, url, nil)
+			require.NoError(t, err)
+			resp, err := api.doRequest(req)
+			if resp != nil {
+				resp.Body.Close()
+			}
+			assert.ErrorIs(t, err, ErrUnexpectedStatusCode)
 		})
 	}
 }

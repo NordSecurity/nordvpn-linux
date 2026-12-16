@@ -22,7 +22,7 @@ func NewNorduserGRPCClient() NorduserGRPCClient {
 }
 
 func (n NorduserGRPCClient) StartFileshare(uid uint32) error {
-	clientConn, err := process.GetNorduserClientConnection(int(uid))
+	clientConn, err := process.GetNorduserClientConnection(uid)
 	if err != nil {
 		return fmt.Errorf("connecting to norduser client: %w", err)
 	}
@@ -43,7 +43,7 @@ func (n NorduserGRPCClient) StartFileshare(uid uint32) error {
 }
 
 func (n NorduserGRPCClient) StopFileshare(uid uint32) error {
-	clientConn, err := process.GetNorduserClientConnection(int(uid))
+	clientConn, err := process.GetNorduserClientConnection(uid)
 	if err != nil {
 		return fmt.Errorf("connecting to norduser client: %w", err)
 	}

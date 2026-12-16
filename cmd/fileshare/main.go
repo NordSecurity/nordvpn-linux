@@ -195,17 +195,11 @@ func main() {
 		os.Exit(int(childprocess.CodeFailedToEnable))
 	}
 
+	eventManager.SetFileshare(fileshareImplementation)
 	// Before storage handling was implemented in libdrop, we had our own json implementation. It is possible that user
 	// still has this history file, so we need to account for that by joining new transfer history with old transfer
 	// history. Fileshare process was implemented after this change, so we do not need legacy storage.
-	legacyStoragePath := ""
-
-	eventManager.SetFileshare(fileshareImplementation)
-	if legacyStoragePath != "" {
-		eventManager.SetStorage(storage.NewCombined(legacyStoragePath, fileshareStorage))
-	} else {
-		eventManager.SetStorage(storage.NewLibdrop(fileshareStorage))
-	}
+	eventManager.SetStorage(storage.NewLibdrop(fileshareStorage))
 
 	settings, err := daemonClient.Settings(context.Background(), &daemonpb.Empty{})
 	if err != nil {

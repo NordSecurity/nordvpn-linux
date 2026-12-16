@@ -1,4 +1,4 @@
-FROM ghcr.io/nordsecurity/nordvpn-linux/golang:ubuntu22.04-20262110@sha256:df63d87fdd8700cf5b8d574152a625ccf86873ea34ebd86fa9f456269348b834 AS builder
+FROM ghcr.io/nordsecurity/nordvpn-linux/golang:ubuntu22.04-20260912@sha256:c23b80c06b1960bc977a94b8f01941b5ca97c9c724ebd160606d5675f1845664 AS builder
 
 LABEL org.opencontainers.image.source=https://github.com/NordSecurity/nordvpn-linux
 

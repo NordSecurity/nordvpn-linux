@@ -8,7 +8,7 @@ x-common-variables: &common-variables
 services:
   # Generates Go protobuf files for the daemon
   app-protobuf-gen:
-    image: ghcr.io/nordsecurity/nordvpn-linux/generator:1.4.2
+    image: ghcr.io/nordsecurity/nordvpn-linux/generator:1.6.1
     environment:
       <<: *common-variables
     volumes:

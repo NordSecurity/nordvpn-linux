@@ -23,7 +23,7 @@ func (*dummyAnalytics) NotifyKillswitch(bool) error                    { return 
 func (*dummyAnalytics) NotifyAutoconnect(bool) error                   { return nil }
 func (*dummyAnalytics) NotifyDNS(events.DataDNS) error                 { return nil }
 func (*dummyAnalytics) NotifyRealTimeProtection(bool) error            { return nil }
-func (*dummyAnalytics) NotifyVPNProtocol(config.VPNProtocol) error     { return nil }
+func (*dummyAnalytics) NotifyVPNProtocol(events.VPNProtocolPair) error { return nil }
 func (*dummyAnalytics) NotifyAllowlist(events.DataAllowlist) error     { return nil }
 func (*dummyAnalytics) NotifyFirewall(bool) error                      { return nil }
 func (*dummyAnalytics) NotifyRouting(bool) error                       { return nil }
@@ -48,7 +48,6 @@ func (*dummyAnalytics) NotifyDedicatedServerStatus(
 	return nil
 }
 func (*dummyAnalytics) NotifyLANDiscovery(bool) error                    { return nil }
-func (*dummyAnalytics) NotifyPostquantumVpn(bool) error                  { return nil }
 func (*dummyAnalytics) NotifyAppStartTime(int64) error                   { return nil }
 func (*dummyAnalytics) NotifyPurchases([]core.Purchase) error            { return nil }
 func (*dummyAnalytics) OnPauseCancelled(events.DataPauseCancelled) error { return nil }

@@ -45,12 +45,7 @@ final class SettingsWrapperWidget extends StatelessWidget {
         children: [
           Padding(
             padding: EdgeInsets.all(appTheme.outerPadding),
-            child: Column(
-              children: [
-                NavBreadcrumbs(),
-                ?breadcrumbsSubtitle,
-              ],
-            ),
+            child: Column(children: [NavBreadcrumbs(), ?breadcrumbsSubtitle]),
           ),
           ?stickyHeader,
           if (stickyHeader != null) _divider(),

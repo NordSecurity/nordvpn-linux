@@ -34,20 +34,26 @@ const (
 )
 
 func (ti *Instance) handleVersionHealthChange(health *pb.VersionHealthStatus) bool {
-	daemonError := ""
 	switch int64(health.StatusCode) {
 	case internal.CodeOffline:
-		daemonError = cli.ErrInternetConnection.Error()
+		return ti.updateDaemonConnectionStatus(cli.ErrInternetConnection.Error())
 	case internal.CodeOutdated:
-		daemonError = cli.ErrUpdateAvailable.Error()
+		return ti.setNewVersionAvailable(true)
 	case internal.CodeSuccess:
-		daemonError = ""
+		return ti.setNewVersionAvailable(false)
 	default:
 		// For unknown status codes, assume success (no error)
-		daemonError = ""
+		return ti.setNewVersionAvailable(false)
 	}
+}
 
-	changed := ti.updateDaemonConnectionStatus(daemonError)
+// setNewVersionAvailable keeps the update notice apart from daemonError, which is reset when the daemon reconnects
+func (ti *Instance) setNewVersionAvailable(available bool) bool {
+	ti.state.mu.Lock()
+	defer ti.state.mu.Unlock()
+
+	changed := ti.state.newVersionAvailable != available
+	ti.state.newVersionAvailable = available
 	return changed
 }
 
@@ -452,7 +458,7 @@ func messageForDaemonError(err error) string {
 }
 
 func (ti *Instance) updateDaemonConnectionStatus(errorMessage string) bool {
-	daemonAvailable := errorMessage == "" || errorMessage == cli.ErrUpdateAvailable.Error()
+	daemonAvailable := errorMessage == ""
 
 	var notificationText string
 	ti.state.mu.Lock()

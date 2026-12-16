@@ -1,6 +1,6 @@
 module github.com/NordSecurity/nordvpn-linux
 
-go 1.26.10
+go 1.26.12
 
 // Bindings
 // NOTE: If you are chaning the binding versions here, keep in mind that you

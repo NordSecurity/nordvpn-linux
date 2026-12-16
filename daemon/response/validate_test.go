@@ -2,6 +2,7 @@ package response
 
 import (
 	"crypto/rsa"
+	"io"
 	"net/http"
 	"strconv"
 	"testing"
@@ -12,11 +13,14 @@ import (
 	"github.com/NordSecurity/nordvpn-linux/test/mock"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"golang.org/x/crypto/ssh"
 )
 
-var privateKey *rsa.PrivateKey
-var publicKey ssh.PublicKey
+var (
+	privateKey *rsa.PrivateKey
+	publicKey  ssh.PublicKey
+)
 
 func TestMain(m *testing.M) {
 	var err error
@@ -171,6 +175,24 @@ func TestNordValidator_Validate(t *testing.T) {
 		{code: 200, data: sampleData, headers: validHeaders([]byte{}), error: true},
 		// Errors are also OK with valid actual data
 		{code: 404, data: sampleData, headers: validHeaders(sampleData), error: false},
+		// All 4xx and 5xx are errors which are OK with empty body
+		{code: 400, data: sampleData, headers: validHeaders([]byte{}), error: false},
+		{code: 599, data: sampleData, headers: validHeaders([]byte{}), error: false},
+		// Redirects are NOT OK with empty body
+		{code: 302, data: sampleData, headers: validHeaders(sampleData), error: false},
+		{code: 302, data: sampleData, headers: validHeaders([]byte{}), error: true},
+		{code: 399, data: sampleData, headers: validHeaders([]byte{}), error: true},
+		// Status codes the API never sends are NOT OK, even with valid actual data
+		{code: -1, data: sampleData, headers: validHeaders(sampleData), error: true},
+		{code: 0, data: sampleData, headers: validHeaders(sampleData), error: true},
+		{code: 99, data: sampleData, headers: validHeaders(sampleData), error: true},
+		{code: 101, data: sampleData, headers: validHeaders(sampleData), error: true},
+		{code: 199, data: sampleData, headers: validHeaders(sampleData), error: true},
+		{code: 600, data: sampleData, headers: validHeaders(sampleData), error: true},
+		{code: 1000, data: sampleData, headers: validHeaders(sampleData), error: true},
+		// ... or with empty body
+		{code: 99, data: sampleData, headers: validHeaders([]byte{}), error: true},
+		{code: 600, data: sampleData, headers: validHeaders([]byte{}), error: true},
 		{code: 200, data: sampleData, headers: nil, error: true},
 		{code: 200, data: sampleData, headers: setHeader(validHeaders(sampleData), "X-Authorization", ""), error: true},
 		{code: 200, data: sampleData, headers: setHeader(validHeaders(sampleData), "X-Accept-Before", ""), error: true},
@@ -184,8 +206,10 @@ func TestNordValidator_Validate(t *testing.T) {
 		{code: 200, data: sampleData, headers: setHeader(validHeaders(sampleData), "X-Accept-Before", "invalid"), error: true},
 		{code: 200, data: sampleData, headers: setHeader(validHeaders(sampleData),
 			"X-Accept-Before", strconv.FormatInt(time.Now().Add(-time.Second).Unix(), 10)), error: true},
-		{code: 200, data: sampleData, headers: setHeader(validHeaders(sampleData), "X-Authorization", `algorithm="rsa-sha256",key-id="invalid"`),
-			error: true},
+		{
+			code: 200, data: sampleData, headers: setHeader(validHeaders(sampleData), "X-Authorization", `algorithm="rsa-sha256",key-id="invalid"`),
+			error: true,
+		},
 		{code: 200, data: sampleData, headers: setHeader(validHeaders(sampleData), "X-Signature", "invalid"), error: true},
 	}
 	for i, test := range tests {
@@ -198,6 +222,45 @@ func TestNordValidator_Validate(t *testing.T) {
 			}
 			err := validator.Validate(test.code, test.headers, test.data)
 			assert.True(t, test.error == (err != nil), err)
+		})
+	}
+}
+
+func newTestValidator() NordValidator {
+	return NordValidator{pubKeys: map[string]ssh.PublicKey{"test-key": publicKey}}
+}
+
+func TestNordValidator_Validate_RawStatusLine(t *testing.T) {
+	category.Set(t, category.Unit)
+
+	body := []byte(`<xsl:stylesheet>attacker controlled</xsl:stylesheet>`)
+	validator := newTestValidator()
+
+	tests := []struct {
+		statusLine string
+		code       int
+	}{
+		{statusLine: "HTTP/1.1 000 X", code: 0},
+		{statusLine: "HTTP/1.1 001 X", code: 1},
+		{statusLine: "HTTP/1.1 099 X", code: 99},
+		{statusLine: "HTTP/1.1 600 X", code: 600},
+		{statusLine: "HTTP/1.1 999 X", code: 999},
+	}
+	for _, test := range tests {
+		t.Run(test.statusLine, func(t *testing.T) {
+			url := mock.ServeRawHTTPResponse(t, test.statusLine, validHeaders([]byte{}), body)
+			req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, url, nil)
+			require.NoError(t, err)
+
+			resp, err := http.DefaultClient.Do(req)
+			require.NoError(t, err, "net/http no longer delivers this status, test needs updating")
+			defer func() { _ = resp.Body.Close() }()
+
+			respBody, err := io.ReadAll(resp.Body)
+			require.NoError(t, err)
+			require.Equal(t, test.code, resp.StatusCode)
+			require.Equal(t, body, respBody)
+			assert.Error(t, validator.Validate(resp.StatusCode, resp.Header, respBody))
 		})
 	}
 }

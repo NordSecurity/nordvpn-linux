@@ -119,12 +119,14 @@ class _CustomExpansionTileState extends State<CustomExpansionTile> {
       return;
     }
 
-    unawaited(SemanticsService.sendAnnouncement(
-      View.of(context),
-      _isExpanded
-          ? t.a11y.expandibleEntryExpanded
-          : t.a11y.expandibleEntryCollapsed,
-      Directionality.of(context),
-    ));
+    unawaited(
+      SemanticsService.sendAnnouncement(
+        View.of(context),
+        _isExpanded
+            ? t.a11y.expandibleEntryExpanded
+            : t.a11y.expandibleEntryCollapsed,
+        Directionality.of(context),
+      ),
+    );
   }
 }

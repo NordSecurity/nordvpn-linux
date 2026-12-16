@@ -53,8 +53,15 @@ func NewNordValidator() (*NordValidator, error) {
 	}, nil
 }
 
+// maxStatusCode is the highest status code the API can legitimately return.
+const maxStatusCode = 599
+
 // Validate validates that the response came from actual NordVPN API
 func (v *NordValidator) Validate(code int, headers http.Header, body []byte) error {
+	if code < http.StatusOK || code > maxStatusCode {
+		return fmt.Errorf("unexpected HTTP status code %d", code)
+	}
+
 	xDigest := headers.Get("X-Digest")
 	xAuthorization := headers.Get("X-Authorization")
 	xAcceptBefore := headers.Get("X-Accept-Before")
@@ -88,8 +95,9 @@ func (v *NordValidator) Validate(code int, headers http.Header, body []byte) err
 
 	// Get expected digest value and check if it matches the X-Digest
 	// For some errors backend uses a checksum of empty response even though actual body exists
-	if xDigest != string(hashFunc(body)) &&
-		(code >= 200 && code < 400 || xDigest != string(hashFunc([]byte{}))) {
+	mismatchedBodyDigest := xDigest != string(hashFunc(body))
+	isErrorWithEmptyDigest := code >= http.StatusBadRequest && xDigest == string(hashFunc([]byte{}))
+	if mismatchedBodyDigest && !isErrorWithEmptyDigest {
 		return fmt.Errorf("X-Digest value does not match the checksum of response body")
 	}
 

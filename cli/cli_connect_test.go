@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/NordSecurity/nordvpn-linux/daemon/pb"
+	"github.com/NordSecurity/nordvpn-linux/internal"
 	"github.com/NordSecurity/nordvpn-linux/test/category"
 	"github.com/NordSecurity/nordvpn-linux/test/helpers"
 	"github.com/NordSecurity/nordvpn-linux/test/mock"
@@ -70,4 +71,17 @@ func TestConnectAutoComplete(t *testing.T) {
 			assert.Equal(t, test.expected, result)
 		})
 	}
+}
+
+func TestConnect_DedicatedServerWithPostQuantum_ExplainsPostQuantumConflict(t *testing.T) {
+	category.Set(t, category.Unit)
+	mockClient := mock.MockDaemonClient{ConnectResponse: []*pb.Payload{{Type: internal.CodeDedicatedServersPq}}}
+	c := cmd{client: &mockClient}
+	set := flag.NewFlagSet("test", 0)
+	set.Parse([]string{"Dedicated_Server"})
+	ctx := cli.NewContext(cli.NewApp(), set, &cli.Context{Context: context.Background()})
+
+	err := c.Connect(ctx)
+
+	assert.EqualError(t, err, "Post-quantum encryption is not compatible with Dedicated Server.")
 }

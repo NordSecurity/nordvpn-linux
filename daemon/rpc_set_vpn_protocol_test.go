@@ -12,6 +12,7 @@ import (
 	daemonevents "github.com/NordSecurity/nordvpn-linux/daemon/events"
 	"github.com/NordSecurity/nordvpn-linux/daemon/pb"
 	"github.com/NordSecurity/nordvpn-linux/daemon/vpn"
+	"github.com/NordSecurity/nordvpn-linux/events"
 	"github.com/NordSecurity/nordvpn-linux/features"
 	"github.com/NordSecurity/nordvpn-linux/internal"
 	"github.com/NordSecurity/nordvpn-linux/test/category"
@@ -26,7 +27,7 @@ type setVPNProtocolEnv struct {
 	rpc       *RPC
 	cm        *mock.ConfigManager
 	netw      *networker.Mock
-	published *daemonevents.MockPublisherSubscriber[config.VPNProtocol]
+	published *daemonevents.MockPublisherSubscriber[events.VPNProtocolPair]
 }
 
 func newSetVPNProtocolEnv(current config.VPNProtocol) setVPNProtocolEnv {
@@ -34,7 +35,7 @@ func newSetVPNProtocolEnv(current config.VPNProtocol) setVPNProtocolEnv {
 	cm.Cfg.VPNProtocol = current
 
 	netw := &networker.Mock{}
-	published := &daemonevents.MockPublisherSubscriber[config.VPNProtocol]{}
+	published := &daemonevents.MockPublisherSubscriber[events.VPNProtocolPair]{}
 	evts := daemonevents.NewEventsEmpty()
 	evts.Settings.VPNProtocol = published
 	rc := mock.NewRemoteConfigMock()
@@ -180,7 +181,7 @@ func TestSetVPNProtocol_Success_SavesPublishesAndReportsReconnect(t *testing.T) 
 		assert.Equal(t, []string{strconv.FormatBool(test.vpnActive)}, resp.Data, test.name)
 		assert.Equal(t, test.target, env.cm.Cfg.VPNProtocol, "%s: VPN protocol must be saved", test.name)
 		assert.True(t, env.published.EventPublished, "%s: event must be published", test.name)
-		assert.Equal(t, test.target, env.published.Event, "%s: published event must carry the target", test.name)
+		assert.Equal(t, events.VPNProtocolPair{Protocol: test.target}, env.published.Event, "%s: published event must carry the target", test.name)
 	}
 }
 

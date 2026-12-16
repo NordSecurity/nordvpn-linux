@@ -37,12 +37,14 @@ class VpnRepository {
     ConnectArguments args, {
     required UIEvent_ItemName itemName,
   }) {
-    unawaited(reportUIEvent(
-      _client,
-      formReference: UIEvent_FormReference.HOME_SCREEN,
-      itemName: itemName,
-      itemValue: args.toUIEventItemValue(),
-    ));
+    unawaited(
+      reportUIEvent(
+        _client,
+        formReference: UIEvent_FormReference.HOME_SCREEN,
+        itemName: itemName,
+        itemValue: args.toUIEventItemValue(),
+      ),
+    );
     return _connect(args.toConnectRequest());
   }
 

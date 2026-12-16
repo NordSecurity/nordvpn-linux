@@ -8,6 +8,7 @@ import (
 
 	"github.com/NordSecurity/nordvpn-linux/config"
 	"github.com/NordSecurity/nordvpn-linux/daemon/pb"
+	"github.com/NordSecurity/nordvpn-linux/events"
 	"github.com/NordSecurity/nordvpn-linux/internal"
 	"github.com/NordSecurity/nordvpn-linux/log"
 )
@@ -91,7 +92,7 @@ func (r *RPC) SetVPNProtocol(
 	// change vpn only when all above checks succeed
 	r.netw.SetVPN(v)
 
-	r.events.Settings.VPNProtocol.Publish(req.GetVpnProtocol())
+	r.events.Settings.VPNProtocol.Publish(events.VPNProtocolPair{Protocol: req.GetVpnProtocol(), IsPostQuantum: cfg.AutoConnectData.PostquantumVpn})
 
 	return &pb.Payload{
 		Type: internal.CodeSuccess,

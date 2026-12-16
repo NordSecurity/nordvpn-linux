@@ -1484,6 +1484,12 @@ class Translations$daemon$en {
 	String get code_3068_msg => 'Auto-connect is set to a dedicated server, which only works with NordLynx. To use a different protocol, choose another auto-connect location or turn off auto-connect first.';
 
 	/// en: 'Here's what to know'
+	String get code_3071_title => 'Here\'s what to know';
+
+	/// en: 'Post-quantum encryption is not compatible with Dedicated Server.'
+	String get code_3071_msg => 'Post-quantum encryption is not compatible with Dedicated Server.';
+
+	/// en: 'Here's what to know'
 	String get code_3080_title => 'Here\'s what to know';
 
 	/// en: 'Auto-connect is set to obfuscated servers, which only work with NordWhisper. To use a different protocol, choose another auto-connect location or turn off auto-connect first.'
@@ -1840,8 +1846,8 @@ class Translations$ui$en {
 	/// en: 'Security and privacy'
 	String get securityAndPrivacy => 'Security and privacy';
 
-	/// en: 'Allowlist, DNS, LAN discovery, firewall'
-	String get securityAndPrivacySubtitle => 'Allowlist, DNS, LAN discovery, firewall';
+	/// en: 'Allowlist, DNS, LAN discovery, firewall, post-quantum encryption'
+	String get securityAndPrivacySubtitle => 'Allowlist, DNS, LAN discovery, firewall, post-quantum encryption';
 
 	/// en: 'Appearance'
 	String get appearance => 'Appearance';
@@ -1930,8 +1936,8 @@ class Translations$ui$en {
 	/// en: 'Post-quantum encryption'
 	String get postQuantumVpn => 'Post-quantum encryption';
 
-	/// en: 'Activate next-generation encryption that protects your data from threats posed by quantum computing.'
-	String get postQuantumDescription => 'Activate next-generation encryption that protects your data from threats posed by quantum computing.';
+	/// en: 'Secure your VPN connection with quantum-resistant encryption. Only available with the NordLynx protocol.'
+	String get postQuantumDescription => 'Secure your VPN connection with quantum-resistant encryption. Only available with the NordLynx protocol.';
 
 	/// en: 'Add'
 	String get add => 'Add';
@@ -2844,6 +2850,8 @@ extension on Translations {
 			'daemon.code_3051_msg' => 'Unable to connect with the current protocol. Please try a different one using the command: nordvpn set protocol.',
 			'daemon.code_3068_title' => 'Here\'s what to know',
 			'daemon.code_3068_msg' => 'Auto-connect is set to a dedicated server, which only works with NordLynx. To use a different protocol, choose another auto-connect location or turn off auto-connect first.',
+			'daemon.code_3071_title' => 'Here\'s what to know',
+			'daemon.code_3071_msg' => 'Post-quantum encryption is not compatible with Dedicated Server.',
 			'daemon.code_3080_title' => 'Here\'s what to know',
 			'daemon.code_3080_msg' => 'Auto-connect is set to obfuscated servers, which only work with NordWhisper. To use a different protocol, choose another auto-connect location or turn off auto-connect first.',
 			'daemon.code_5007_title' => 'Restart daemon to apply setting',
@@ -2887,10 +2895,10 @@ extension on Translations {
 			'ui.accountSubtitle' => 'Log out, subscription',
 			'ui.otherApps' => 'Apps',
 			'ui.allowlist' => 'Allowlist',
-			'ui.dns' => 'DNS',
-			'ui.settings' => 'Settings',
 			_ => null,
 		} ?? switch (path) {
+			'ui.dns' => 'DNS',
+			'ui.settings' => 'Settings',
 			'ui.launchAppAtStartup' => 'Launch at Startup',
 			'ui.vpnProtocol' => 'VPN Protocol',
 			'ui.notificationsStatus' => 'VPN Connection Status Notifications',
@@ -2961,7 +2969,7 @@ extension on Translations {
 			'ui.invalidFormat' => 'Invalid format',
 			'ui.servers' => 'Servers',
 			'ui.securityAndPrivacy' => 'Security and privacy',
-			'ui.securityAndPrivacySubtitle' => 'Allowlist, DNS, LAN discovery, firewall',
+			'ui.securityAndPrivacySubtitle' => 'Allowlist, DNS, LAN discovery, firewall, post-quantum encryption',
 			'ui.appearance' => 'Appearance',
 			'ui.light' => 'Light',
 			'ui.dark' => 'Dark',
@@ -2991,7 +2999,7 @@ extension on Translations {
 			'ui.customDnsDescription' => 'Set custom DNS server addresses to use.',
 			'ui.routingDescription' => 'Use custom routing rules instead of the default VPN configuration.',
 			'ui.postQuantumVpn' => 'Post-quantum encryption',
-			'ui.postQuantumDescription' => 'Activate next-generation encryption that protects your data from threats posed by quantum computing.',
+			'ui.postQuantumDescription' => 'Secure your VPN connection with quantum-resistant encryption. Only available with the NordLynx protocol.',
 			'ui.add' => 'Add',
 			'ui.customDnsEntries' => ({required Object n}) => 'Custom DNS: ${n}/3',
 			'ui.addUpTo3DnsServers' => 'Add up to 3 DNS servers',

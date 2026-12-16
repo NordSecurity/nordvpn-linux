@@ -155,7 +155,7 @@ type UcredAuth unix.Ucred
 
 // AuthType returns "pid:uid:gid", for example "5555:1000:1000"
 func (u UcredAuth) AuthType() string {
-	return strconv.Itoa(int(u.Pid)) + ":" + strconv.Itoa(int(u.Uid)) + ":" + strconv.Itoa(int(u.Gid))
+	return strconv.Itoa(int(u.Pid)) + ":" + strconv.FormatUint(uint64(u.Uid), 10) + ":" + strconv.FormatUint(uint64(u.Gid), 10)
 }
 
 // UcredFromContext extracts the Unix peer credentials from a gRPC context.
@@ -181,12 +181,12 @@ func stringToUcred(ucredStr string) (unix.Ucred, error) {
 		return unix.Ucred{}, fmt.Errorf("invalid ucred string: %s", ucredStr)
 	}
 
-	uid, err := strconv.ParseInt(uidStr, 10, 32)
+	uid, err := strconv.ParseUint(uidStr, 10, 32)
 	if err != nil {
 		return unix.Ucred{}, fmt.Errorf("invalid ucred string: %s", ucredStr)
 	}
 
-	gid, err := strconv.ParseInt(gidStr, 10, 32)
+	gid, err := strconv.ParseUint(gidStr, 10, 32)
 	if err != nil {
 		return unix.Ucred{}, fmt.Errorf("invalid ucred string: %s", ucredStr)
 	}

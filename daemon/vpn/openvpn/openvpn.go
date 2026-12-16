@@ -551,6 +551,7 @@ func newManagementClient(eventCh chan<- gopenvpn.Event) (chan *gopenvpn.MgmtClie
 
 	listener, err := net.Listen("unix", openvpnManagementSocket)
 	if err != nil {
+		log.Error("failed to create openvpn management socket", err)
 		return nil, nil, err
 	}
 

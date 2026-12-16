@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"math"
 	"os"
 	"os/exec"
 	"os/user"
@@ -81,8 +82,15 @@ func (r *RPC) CollectDiagnostics(
 			log.Diagnostics.Warn("failed to change file permissions:", err)
 		}
 	} else {
-		if err := zipFile.Chown(int(caller.uid), int(caller.gid)); err != nil {
-			log.Diagnostics.Error("failed to change file ownership:", err)
+		uid, gid := uint64(caller.uid), uint64(caller.gid)
+		var chownErr error
+		if uid <= math.MaxInt && gid <= math.MaxInt {
+			chownErr = zipFile.Chown(int(uid), int(gid)) // #nosec G115 -- uid and gid were checked against math.MaxInt above
+		} else {
+			chownErr = fmt.Errorf("uid %d or gid %d does not fit int", uid, gid)
+		}
+		if chownErr != nil {
+			log.Diagnostics.Error("failed to change file ownership:", chownErr)
 			return abortDiagnosticsWithCode(
 				zipFile,
 				outputRoot,

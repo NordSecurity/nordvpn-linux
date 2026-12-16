@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/NordSecurity/nordvpn-linux/config"
 	"github.com/NordSecurity/nordvpn-linux/events"
 	"github.com/NordSecurity/nordvpn-linux/log"
 )
@@ -20,8 +19,9 @@ func (l *DaemonSettingsSubscriber) NotifyMeshnet(data bool) error {
 	return nil
 }
 
-func (l *DaemonSettingsSubscriber) NotifyVPNProtocol(data config.VPNProtocol) error {
-	printSettingsChange("Protocol", data.String())
+func (l *DaemonSettingsSubscriber) NotifyVPNProtocol(data events.VPNProtocolPair) error {
+	printSettingsChange("Protocol", data.Protocol.String())
+	printSettingsChange("PostquantumVpn", boolToString(data.IsPostQuantum))
 	return nil
 }
 
@@ -72,11 +72,6 @@ func (l *DaemonSettingsSubscriber) NotifyDefaults(any) error {
 
 func (l *DaemonSettingsSubscriber) NotifyLANDiscovery(data bool) error {
 	printSettingsChange("LAN Discovery", boolToString(data))
-	return nil
-}
-
-func (l *DaemonSettingsSubscriber) NotifyPostquantumVpn(data bool) error {
-	printSettingsChange("PostquantumVpn", boolToString(data))
 	return nil
 }
 

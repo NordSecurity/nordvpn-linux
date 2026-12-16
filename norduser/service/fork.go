@@ -80,7 +80,7 @@ func getRunningNorduserPIDs() ([]int, error) {
 func findPIDOfUID(uids string, desiredUID uint32) int {
 	for uidPid := range strings.SplitSeq(uids, "\n") {
 		var pid int
-		var uid int
+		var uid int64
 		n, err := fmt.Sscanf(uidPid, "%d%d", &uid, &pid)
 		if errors.Is(err, io.EOF) {
 			continue
@@ -92,7 +92,8 @@ func findPIDOfUID(uids string, desiredUID uint32) int {
 		if n != 2 {
 			log.ProcessMonitor.Error("invalid input line, expected <uid> <pid> format:", uidPid)
 		}
-		if uid == int(desiredUID) {
+		// #nosec G115 -- ps prints uids above math.MaxInt32 as negative numbers, and uint32 turns them back into the real uid
+		if uint32(uid) == desiredUID {
 			return pid
 		}
 	}

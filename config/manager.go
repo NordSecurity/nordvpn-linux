@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"math/rand"
 	"path/filepath"
+	"slices"
 	"sync"
 	"time"
 
@@ -126,9 +127,7 @@ func (f *FilesystemConfigManager) save(c Config) error {
 	if err != nil {
 		return err
 	}
-	dataWithHeader := make([]byte, 0, len(decryptedConfigFileHeader)+len(data))
-	dataWithHeader = append(dataWithHeader, decryptedConfigFileHeader...)
-	dataWithHeader = append(dataWithHeader, data...)
+	dataWithHeader := slices.Concat(decryptedConfigFileHeader, data)
 
 	return f.fsHandle.WriteFile(f.location, dataWithHeader, internal.PermUserRW)
 }

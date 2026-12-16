@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"sync"
@@ -140,10 +141,6 @@ func (o *OAuth2) doValidatedRequest(req *http.Request, errContext string) ([]byt
 	}
 	defer resp.Body.Close()
 
-	if err := ExtractError(resp); err != nil {
-		return nil, err
-	}
-
 	body, err := MaxBytesReadAll(resp.Body)
 	if err != nil {
 		return nil, err
@@ -151,6 +148,11 @@ func (o *OAuth2) doValidatedRequest(req *http.Request, errContext string) ([]byt
 
 	if err := o.validator.Validate(resp.StatusCode, resp.Header, body); err != nil {
 		return nil, fmt.Errorf("%s: %w", errContext, err)
+	}
+
+	resp.Body = io.NopCloser(bytes.NewReader(body))
+	if err := ExtractError(resp); err != nil {
+		return nil, err
 	}
 
 	return body, nil

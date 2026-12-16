@@ -52,7 +52,7 @@ func Test_findPIDOfUID(t *testing.T) {
 	tests := []struct {
 		name        string
 		uidToPID    []string
-		uid         int
+		uid         uint32
 		expectedPID int
 	}{
 		{
@@ -91,12 +91,30 @@ func Test_findPIDOfUID(t *testing.T) {
 			uid:         10003,
 			expectedPID: 35153,
 		},
+		{
+			name:        "uid above max int32 printed as negative",
+			uidToPID:    []string{" 1001 35255", "-1294967296 35153"},
+			uid:         3000000000,
+			expectedPID: 35153,
+		},
+		{
+			name:        "max uid printed as negative",
+			uidToPID:    []string{"-2 35153"},
+			uid:         4294967294,
+			expectedPID: 35153,
+		},
+		{
+			name:        "uid above max int32 printed as unsigned",
+			uidToPID:    []string{"3000000000 35153"},
+			uid:         3000000000,
+			expectedPID: 35153,
+		},
 	}
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			pids := strings.Join(test.uidToPID, "\n")
-			result := findPIDOfUID(pids, uint32(test.uid))
+			result := findPIDOfUID(pids, test.uid)
 			assert.Equal(t, test.expectedPID, result)
 		})
 	}

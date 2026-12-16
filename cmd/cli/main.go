@@ -39,7 +39,7 @@ func getNorduserManager() childprocess.ChildProcessManager {
 			os.Exit(int(childprocess.CodeFailedToEnable))
 		}
 
-		uid, err := strconv.Atoi(usr.Uid)
+		uid, err := strconv.ParseUint(usr.Uid, 10, 32)
 		if err != nil {
 			log.Errorf("Invalid unix user id, failed to convert from string: %s", usr.Uid)
 			os.Exit(int(childprocess.CodeFailedToEnable))

@@ -105,7 +105,7 @@ func (c *cmd) SetAutoConnect(ctx *cli.Context) error {
 	case internal.CodeDedicatedServersNoNordlynx:
 		return errors.New(DedicatedServersAutoconnectNordlynxMessage)
 	case internal.CodeDedicatedServersPq:
-		return errors.New(internal.ServerUnavailableErrorMessage)
+		return errors.New(DedicatedServerPQMessage)
 	case internal.CodeDedicatedServersServerNotSetUp:
 		return errors.New(c.injectLinkIntoMessage(client.DedicatedServersSetupURL, client.DedicatedServersSetupURLLogin, DedicatedServersNoServersAvailable))
 	case internal.CodeP2PDeprecated:

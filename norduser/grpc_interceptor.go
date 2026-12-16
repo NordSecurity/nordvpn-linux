@@ -26,11 +26,13 @@ func (n *StartNorduserdMiddleware) middleware(ctx context.Context) {
 	ucred, err := internal.UcredFromContext(ctx)
 	if err != nil {
 		log.Info("failed to get peer credentials in the middleware:", err)
+		return
 	}
 
 	u, err := user.LookupId(strconv.FormatInt(int64(ucred.Uid), 10))
 	if err != nil {
 		log.Info("failed to find user by UID:", err)
+		return
 	}
 	if err := n.norduserd.Enable(ucred.Uid, ucred.Gid, u.HomeDir); err != nil {
 		log.Info("failed to enable norduserd:", err)

@@ -2,6 +2,7 @@ package dns
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"io"
 	"net/netip"
@@ -53,9 +54,7 @@ func (s *HostsFileSetter) SetHosts(hosts Hosts) error {
 	content = setHostLines(content, hosts)
 
 	if _, err := file.Write(content); err != nil {
-		// #nosec G104 -- errors.Join would be useful here
-		file.Close()
-		return fmt.Errorf("writing to the hosts file: %w", err)
+		return errors.Join(fmt.Errorf("writing to the hosts file: %w", err), file.Close())
 	}
 
 	return file.Close()
@@ -70,9 +69,7 @@ func (s *HostsFileSetter) UnsetHosts() error {
 	content = removeHostLinesFrom(content)
 
 	if _, err := file.Write(content); err != nil {
-		// #nosec G104 -- errors.Join would be useful here
-		file.Close()
-		return fmt.Errorf("writing to the hosts file: %w", err)
+		return errors.Join(fmt.Errorf("writing to the hosts file: %w", err), file.Close())
 	}
 
 	return file.Close()
@@ -87,22 +84,13 @@ func openReadAndTruncateFile(filePath string) (*os.File, []byte, error) {
 
 	content, err := io.ReadAll(file)
 	if err != nil {
-		return file, content, fmt.Errorf(
-			"reading hosts file: %w",
-			err,
-		)
+		return nil, nil, errors.Join(fmt.Errorf("reading hosts file: %w", err), file.Close())
 	}
 	if err := file.Truncate(0); err != nil {
-		return file, content, fmt.Errorf(
-			"truncating hosts file: %w",
-			err,
-		)
+		return nil, nil, errors.Join(fmt.Errorf("truncating hosts file: %w", err), file.Close())
 	}
 	if _, err := file.Seek(0, 0); err != nil {
-		return file, content, fmt.Errorf(
-			"seeking hosts file: %w",
-			err,
-		)
+		return nil, nil, errors.Join(fmt.Errorf("seeking hosts file: %w", err), file.Close())
 	}
 	return file, content, nil
 }

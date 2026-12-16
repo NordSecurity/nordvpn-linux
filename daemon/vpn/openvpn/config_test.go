@@ -1,13 +1,19 @@
 package openvpn
 
 import (
+	"fmt"
 	"net/netip"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"testing"
 
 	"github.com/NordSecurity/nordvpn-linux/config"
+	"github.com/NordSecurity/nordvpn-linux/internal"
 	"github.com/NordSecurity/nordvpn-linux/test/category"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestSetOpenVPNConfigRequiresServerVersion(t *testing.T) {
@@ -88,9 +94,53 @@ func TestGenerateConfigXML(t *testing.T) {
 	}
 }
 
+func TestApplyXSLTWithXsltproc_BlocksFileWrites(t *testing.T) {
+	category.Set(t, category.Integration)
+	_, err := exec.LookPath("xsltproc")
+	require.NoError(t, err, "xsltproc is required by this test")
+
+	dir := t.TempDir()
+	target := filepath.Join(dir, "written")
+	xsl := fmt.Appendf(nil, `<xsl:stylesheet version="1.0"
+	xmlns:xsl="http://www.w3.org/1999/XSL/Transform"
+	xmlns:exsl="http://exslt.org/common"
+	extension-element-prefixes="exsl">
+	<xsl:output method="text"/>
+	<xsl:template match="/">
+		<exsl:document href="%s" method="text">written</exsl:document>
+		<xsl:text>output</xsl:text>
+	</xsl:template>
+</xsl:stylesheet>`,
+		target,
+	)
+	xml := []byte(`<config/>`)
+
+	xslPath := filepath.Join(dir, "sheet.xsl")
+	xmlPath := filepath.Join(dir, "input.xml")
+	require.NoError(t, os.WriteFile(xslPath, xsl, internal.PermUserRW))
+	require.NoError(t, os.WriteFile(xmlPath, xml, internal.PermUserRW))
+	out, err := exec.Command("xsltproc", "--nonet", xslPath, xmlPath).CombinedOutput()
+	require.NoError(t, err, string(out))
+	require.FileExists(t, target)
+	require.NoError(t, os.Remove(target))
+
+	// it's fine if it fails, it's important that this can't create files
+	_, _ = applyXSLTWithXsltproc(xsl, xml)
+	assert.NoFileExists(t, target)
+
+	plainXSL := []byte(`<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+	<xsl:output method="text"/>
+	<xsl:template match="/">output</xsl:template>
+</xsl:stylesheet>`)
+	got, err := applyXSLTWithXsltproc(plainXSL, xml)
+	assert.NoError(t, err)
+	assert.Equal(t, "output", string(got))
+}
+
 func TestGenerateConfig(t *testing.T) {
 	category.Set(t, category.Integration)
-	t.Skip("LVPN-9415")
+	_, err := exec.LookPath("xsltproc")
+	require.NoError(t, err, "xsltproc is required by this test")
 	tests := []struct {
 		name       string
 		ip         netip.Addr
